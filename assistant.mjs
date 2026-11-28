@@ -1,15 +1,15 @@
 // Remedi bul: şikâyeti yaz, kaynakta adı geçen remediler hemen sıralansın; modalitelerle daralt veya grupla.
 // Kayıt/eşitleme kodu önceki sürümle aynıdır.
-import {loadMemory,getMemory,subscribeMemory,saveSessions} from './memory-client.mjs?v=mx0vzhm7';
-import {buildCandidates} from './assistant-engine.mjs?v=mx0vzhm7';
-import {axes,norm,evidence} from './search.mjs?v=mx0vzhm7';
-import {setView} from './shell.mjs?v=mx0vzhm7';
-import {iconNode,axisIcons} from './icons.mjs?v=mx0vzhm7';
-import {buildClusters} from './symptom-map.mjs?v=mx0vzhm7';
-import {favoriteButton} from './favorites.mjs?v=mx0vzhm7';
-import {handDrawing} from './sujok-hand.mjs?v=mx0vzhm7';
-import {initConstitution} from './constitution-ui.mjs?v=mx0vzhm7';
-import {matchSymptoms,matchRemedies,symptomsForRemedy,remedyProfile,axisSummary} from './find.mjs?v=mx0vzhm7';
+import {loadMemory,getMemory,subscribeMemory,saveSessions} from './memory-client.mjs?v=mx0wb8y3';
+import {buildCandidates} from './assistant-engine.mjs?v=mx0wb8y3';
+import {axes,norm,evidence} from './search.mjs?v=mx0wb8y3';
+import {setView} from './shell.mjs?v=mx0wb8y3';
+import {iconNode,axisIcons} from './icons.mjs?v=mx0wb8y3';
+import {buildClusters} from './symptom-map.mjs?v=mx0wb8y3';
+import {favoriteButton} from './favorites.mjs?v=mx0wb8y3';
+import {handDrawing} from './sujok-hand.mjs?v=mx0wb8y3';
+import {initConstitution} from './constitution-ui.mjs?v=mx0wb8y3';
+import {matchSymptoms,matchRemedies,symptomsForRemedy,remedyProfile,axisSummary} from './find.mjs?v=mx0wb8y3';
 const $=id=>document.getElementById(id);
 const e=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 const button=(label,fn,cls='chip')=>{const b=e('button',label,cls);b.type='button';b.onclick=fn;return b;};
