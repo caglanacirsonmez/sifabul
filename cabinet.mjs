@@ -1,7 +1,7 @@
-import {loadMemory,getMemory,subscribeMemory,updateInventory} from './memory-client.mjs?v=mwzcsp3l';
-import {initModels,initVialShelf,updateModel} from './model3d.mjs?v=mwzcsp3l';
-import {norm} from './search.mjs?v=mwzcsp3l';
-import {iconNode} from './icons.mjs?v=mwzcsp3l';
+import {loadMemory,getMemory,subscribeMemory,updateInventory} from './memory-client.mjs?v=mx0vzhm7';
+import {initModels,initVialShelf,updateModel} from './model3d.mjs?v=mx0vzhm7';
+import {norm} from './search.mjs?v=mx0vzhm7';
+import {iconNode} from './icons.mjs?v=mx0vzhm7';
 const $=id=>document.getElementById(id);
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 // Dar rafta kısa ad; tam ad erişilebilir isimde, tooltip'te ve ayrıntıda korunur.

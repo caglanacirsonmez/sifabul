@@ -817,3 +817,6 @@ details.conflict-box>summary{cursor:pointer}
 @media(prefers-reduced-motion:reduce){.sujok-hand .hand-pulse{animation:none}}
 @media(max-width:600px){.sujok-card{grid-template-columns:80px minmax(0,1fr)}.sujok-hand{width:80px}}
 @media(max-width:600px){.method-card-head{flex-direction:row;align-items:center;flex-wrap:nowrap}}
+
+/* Misafir girişi: dolap, geçmiş ve kayıt anahtarı gizli (gate.mjs html[data-role=guest] koyar) */
+html[data-role=guest] #cabinetNav,html[data-role=guest] #historyNav,html[data-role=guest] #cabinetView,html[data-role=guest] .find-head .view-tools,html[data-role=guest] .board-switch{display:none!important}
