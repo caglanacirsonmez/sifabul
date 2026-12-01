@@ -1,15 +1,15 @@
 // Remedi bul: şikâyeti yaz, kaynakta adı geçen remediler hemen sıralansın; modalitelerle daralt veya grupla.
 // Kayıt/eşitleme kodu önceki sürümle aynıdır.
-import {loadMemory,getMemory,subscribeMemory,saveSessions} from './memory-client.mjs?v=mx4rsnyx';
-import {buildCandidates} from './assistant-engine.mjs?v=mx4rsnyx';
-import {axes,norm,evidence} from './search.mjs?v=mx4rsnyx';
-import {setView} from './shell.mjs?v=mx4rsnyx';
-import {iconNode,axisIcons} from './icons.mjs?v=mx4rsnyx';
-import {buildClusters} from './symptom-map.mjs?v=mx4rsnyx';
-import {favoriteButton} from './favorites.mjs?v=mx4rsnyx';
-import {handDrawing} from './sujok-hand.mjs?v=mx4rsnyx';
-import {initConstitution} from './constitution-ui.mjs?v=mx4rsnyx';
-import {matchSymptoms,matchRemedies,matchTissueSalt,tissueSaltCandidates,symptomsForRemedy,remedyProfile,axisSummary} from './find.mjs?v=mx4rsnyx';
+import {loadMemory,getMemory,subscribeMemory,saveSessions} from './memory-client.mjs?v=mx4s2ncg';
+import {buildCandidates} from './assistant-engine.mjs?v=mx4s2ncg';
+import {axes,norm,evidence} from './search.mjs?v=mx4s2ncg';
+import {setView} from './shell.mjs?v=mx4s2ncg';
+import {iconNode,axisIcons} from './icons.mjs?v=mx4s2ncg';
+import {buildClusters} from './symptom-map.mjs?v=mx4s2ncg';
+import {favoriteButton} from './favorites.mjs?v=mx4s2ncg';
+import {handDrawing} from './sujok-hand.mjs?v=mx4s2ncg';
+import {initConstitution} from './constitution-ui.mjs?v=mx4s2ncg';
+import {matchSymptoms,matchRemedies,matchTissueSalt,tissueSaltCandidates,symptomsForRemedy,remedyProfile,axisSummary} from './find.mjs?v=mx4s2ncg';
 const $=id=>document.getElementById(id);
 const e=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 const button=(label,fn,cls='chip')=>{const b=e('button',label,cls);b.type='button';b.onclick=fn;return b;};
@@ -250,7 +250,7 @@ function methodsFor(ids){
  // İpuçları: sağ sütunda (telefonda listenin üstünde, açılır). Şikâyete özel ipuçları + her durumda geçerli kısa notlar.
  function renderTips(){
   const box=$('tipsBox');const seen=new Set(),tips=[];
-  for(const id of selected)for(const t of methods?.tips?.bySymptom?.[id]||[]){const k=t.source+'|'+t.title;if(!seen.has(k)){seen.add(k);tips.push(t);}}
+  for(const id of selected)for(const t of methods?.tips?.bySymptom?.[id]||[]){const k=(t.source||t.doc)+'|'+t.title;if(!seen.has(k)){seen.add(k);tips.push(t);}}
   for(const t of methods?.tips?.general||[])tips.push(t);
   box.hidden=!selected.length||!tips.length;if(box.hidden){box.replaceChildren();return;}
   const prev=box.querySelector('details');const desktop=matchMedia('(min-width: 981px)').matches;
@@ -258,7 +258,7 @@ function methodsFor(ids){
   const groups=new Map();for(const t of tips){if(!groups.has(t.group))groups.set(t.group,[]);groups.get(t.group).push(t);}
   for(const [g,list] of groups){d.append(e('h4',g));const ul=e('ul');
    for(const t of list){const li=e('li');const row=e('div',undefined,'tip-head');row.append(e('b',t.title));
-    row.append(infoToggle(li,pop=>{if(t.source==='kullanici'){pop.append(e('p','Sizin notunuz'+(t.addedAt?' · '+t.addedAt.split('-').reverse().join('.'):''),'muted small'));return;}const rec=records.find(r=>r.id===t.source);for(const r of t.refs)pop.append(e('p','“'+r.quote+'” (satır '+r.line+')','small'));pop.append(e('p',rec?.title||t.source,'muted small'));if(rec)pop.append(button('Kaynağı aç',()=>hooks.openSource(rec),'text-button cite'));}));
+    row.append(infoToggle(li,pop=>{if(t.doc){pop.append(e('p',docLabel({source:t.doc,page:t.page}),'muted small'));return;}if(t.source==='kullanici'){pop.append(e('p','Sizin notunuz'+(t.addedAt?' · '+t.addedAt.split('-').reverse().join('.'):''),'muted small'));return;}const rec=records.find(r=>r.id===t.source);for(const r of t.refs)pop.append(e('p','“'+r.quote+'” (satır '+r.line+')','small'));pop.append(e('p',rec?.title||t.source,'muted small'));if(rec)pop.append(button('Kaynağı aç',()=>hooks.openSource(rec),'text-button cite'));}));
     li.append(row,e('p',t.short,'small'));if(t.warn)li.append(e('p',t.warn,'small tip-warn'));ul.append(li);}
    d.append(ul);}
   box.replaceChildren(d);
@@ -291,9 +291,13 @@ function methodsFor(ids){
    const key=norm(item.item);for(const rule of rules)if(rule.match.some(k=>key.includes(k))){card.append(conflictBox(rule));break;}
    panel.append(card);}
   for(const item of docs){const card=e('article',undefined,'method-card doc');const top=e('div',undefined,'method-card-head');top.append(e('h3',item.item));
-   top.append(infoToggle(card,pop=>pop.append(e('p',docLabel(item),'small'))));card.append(top);
+   top.append(infoToggle(card,pop=>{pop.append(e('p',docLabel(item),'small'));for(const a of item.also||[])pop.append(e('p',docLabel({source:a.source||item.source,page:a.page}),'small muted'));}));card.append(top);
    if(item.value)card.append(e('p',item.value,'doc-value mono'));
+   // Mental sebep kartı: sebep · bırakılacak → yeni düşünce · yapılacak · söylenecek cümle.
+   if(item.cause){const dl=e('dl',undefined,'mental-steps');dl.append(e('dt','Sebep'),e('dd',item.cause),e('dt','Bırak'),e('dd','“'+item.from+'”','mental-from'),e('dt','Yerine'),e('dd','“'+item.to+'”'),e('dt','Yap'),e('dd',item.do));card.append(dl);
+    const say=e('p',undefined,'mental-say');say.append(e('span','Söyle','kicker'),e('q',item.say));card.append(say);}
    if(item.text)card.append(textWithMore(item.text));
+   if(item.warn)card.append(e('p',item.warn,'small tip-warn'));
    if(selected.length>1&&item.symptoms.length>1)card.append(e('p','İlgili: '+item.symptoms.join(', '),'muted small'));
    const key=norm(item.item);for(const rule of rules)if(rule.match.some(k=>key.includes(k))){card.append(conflictBox(rule));break;}
    panel.append(card);}

@@ -846,3 +846,11 @@ html[data-role=guest] #cabinetNav,html[data-role=guest] #historyNav,html[data-ro
 .salt-card .chip-row .chip{display:inline-flex;align-items:center;gap:6px}
 .salt-card .chip .icon{width:14px;height:14px}
 .salt-remedy-head{margin:6px 0 8px;font:600 12px var(--mono);text-transform:uppercase;letter-spacing:.04em;color:var(--text-2)}
+
+/* Mental sebep kartı */
+.mental-steps{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:6px 0 0;font-size:.92rem}
+.mental-steps dt{color:var(--muted);font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;padding-top:2px}
+.mental-steps dd{margin:0}
+.mental-steps .mental-from{color:var(--text-2)}
+.mental-say{margin:10px 0 0;padding:8px 12px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line-2);display:flex;gap:10px;align-items:baseline}
+.mental-say q{font-weight:600;color:var(--lime);quotes:"“" "”"}
