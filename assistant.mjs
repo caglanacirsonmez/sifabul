@@ -1,15 +1,15 @@
 // Remedi bul: şikâyeti yaz, kaynakta adı geçen remediler hemen sıralansın; modalitelerle daralt veya grupla.
 // Kayıt/eşitleme kodu önceki sürümle aynıdır.
-import {loadMemory,getMemory,subscribeMemory,saveSessions} from './memory-client.mjs?v=mx4ferni';
-import {buildCandidates} from './assistant-engine.mjs?v=mx4ferni';
-import {axes,norm,evidence} from './search.mjs?v=mx4ferni';
-import {setView} from './shell.mjs?v=mx4ferni';
-import {iconNode,axisIcons} from './icons.mjs?v=mx4ferni';
-import {buildClusters} from './symptom-map.mjs?v=mx4ferni';
-import {favoriteButton} from './favorites.mjs?v=mx4ferni';
-import {handDrawing} from './sujok-hand.mjs?v=mx4ferni';
-import {initConstitution} from './constitution-ui.mjs?v=mx4ferni';
-import {matchSymptoms,matchRemedies,symptomsForRemedy,remedyProfile,axisSummary} from './find.mjs?v=mx4ferni';
+import {loadMemory,getMemory,subscribeMemory,saveSessions} from './memory-client.mjs?v=mx4n471l';
+import {buildCandidates} from './assistant-engine.mjs?v=mx4n471l';
+import {axes,norm,evidence} from './search.mjs?v=mx4n471l';
+import {setView} from './shell.mjs?v=mx4n471l';
+import {iconNode,axisIcons} from './icons.mjs?v=mx4n471l';
+import {buildClusters} from './symptom-map.mjs?v=mx4n471l';
+import {favoriteButton} from './favorites.mjs?v=mx4n471l';
+import {handDrawing} from './sujok-hand.mjs?v=mx4n471l';
+import {initConstitution} from './constitution-ui.mjs?v=mx4n471l';
+import {matchSymptoms,matchRemedies,symptomsForRemedy,remedyProfile,axisSummary} from './find.mjs?v=mx4n471l';
 const $=id=>document.getElementById(id);
 const e=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 const button=(label,fn,cls='chip')=>{const b=e('button',label,cls);b.type='button';b.onclick=fn;return b;};
@@ -40,6 +40,7 @@ export async function initAssistant(hooks){
  </header>
  <form id="findForm" class="find-bar" role="search" autocomplete="off"><span class="find-icon" data-icon="search"></span><label class="sr-only" for="findInput">Şikâyet</label><input id="findInput" type="search" placeholder="Şikâyet ya da remedi adı · ör. burun tıkanıklığı, Pulsatilla" enterkeyhint="search"><button id="clearFind" class="icon-button" type="button" aria-label="Aramayı temizle" data-icon="close" hidden></button></form>
  <div id="symptomChips" class="symptom-chips" aria-live="polite"></div>
+ <details id="tipsBox" class="tips-box" hidden></details>
  <div id="methodTabs" class="method-tabs" role="tablist" aria-label="Yöntem" hidden></div>
  <div class="find-grid">
   <section class="results-col" aria-label="Remedi listesi">
@@ -238,6 +239,22 @@ function methodsFor(ids){
  // Uzun alıntının ilk cümlesi; devamı istenirse.
  function shortText(text,max=170){const t=String(text).trim();if(t.length<=max)return [t,''];const cut=t.slice(0,max);const i=Math.max(cut.lastIndexOf('. '),cut.lastIndexOf('; '));const at=i>60?i+1:cut.lastIndexOf(' ');return [t.slice(0,at).trim(),t.slice(at).trim()];}
  function textWithMore(text){const [a,b]=shortText(text);const p=e('p',a,'method-text');if(b){const more=button('devamı',()=>{p.textContent=a+' '+b;},'text-button more-link');p.append(' ',more);}return p;}
+ // İpuçları kutusu: seçili şikâyetler için kaynaktaki kısa ipuçları (Belgeler/Yontemler/ipuclari.json).
+ function renderTips(){
+  const box=$('tipsBox');const seen=new Set(),tips=[];
+  for(const id of selected)for(const t of methods?.tips?.bySymptom?.[id]||[]){const k=t.source+'|'+t.line;if(!seen.has(k)){seen.add(k);tips.push(t);}}
+  box.hidden=!tips.length;if(!tips.length){box.replaceChildren();return;}
+  const wasOpen=box.open;
+  box.replaceChildren();const sum=e('summary');sum.append(e('span','💡','tips-icon'),e('span','İpuçları'),e('small',String(tips.length),'mono'));box.append(sum);
+  const groups=new Map();for(const t of tips){if(!groups.has(t.group))groups.set(t.group,[]);groups.get(t.group).push(t);}
+  for(const [g,list] of groups){box.append(e('h4',g));const ul=e('ul');
+   for(const t of list){const li=e('li');const row=e('div',undefined,'tip-head');row.append(e('b',t.title));
+    row.append(infoToggle(li,pop=>{const rec=records.find(r=>r.id===t.source);pop.append(e('p','Holirem · '+(rec?.title||t.source)+' · satır '+t.line,'small'));if(rec)pop.append(button('Kaynağı aç',()=>hooks.openSource(rec),'text-button cite'));}));
+    li.append(row,e('p',t.quote,'small'));ul.append(li);}
+   box.append(ul);}
+  const f=methods.tips.footer;if(f)box.append(e('p',f.quote,'muted small tips-foot'));
+  box.open=wasOpen;
+ }
  function renderMethodPanel(data){
   const panel=$('methodPanel'),head=$('resultsHead');panel.replaceChildren();head.replaceChildren();
   const m=methods.methods.find(x=>x.id===methodTab),items=data[methodTab]||[],docs=items.docs||[];
@@ -283,7 +300,7 @@ function methodsFor(ids){
  }
  function render(){const keep=root.offsetHeight;root.style.minHeight=keep+'px';root.classList.remove('remedy-mode');try{renderList();}finally{root.style.minHeight='';}}
  function renderList(){const signature=JSON.stringify([selected,query,filters,onlyOwned]);if(signature!==summarySignature){const fresh=e('div');fresh.id='assistantSummary';fresh.setAttribute('aria-live','polite');$('assistantSummary').replaceWith(fresh);summarySignature=signature;}
-  renderChips();$('ownedCount').textContent='('+inventoryCount+' şişe)';
+  renderChips();renderTips();$('ownedCount').textContent='('+inventoryCount+' şişe)';
   const head=$('resultsHead'),list=$('remedyList'),excludedBox=$('excludedBox'),board=$('axisBoard'),active=$('activeFilters');[head,list,excludedBox,board,active].forEach(n=>n.replaceChildren());
   root.classList.toggle('has-results',!!(query||selected.length));
   if(!query&&!selected.length){$('board').hidden=true;$('methodTabs').hidden=true;$('methodPanel').hidden=true;root.classList.remove('method-mode');return;}

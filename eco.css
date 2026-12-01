@@ -820,3 +820,16 @@ details.conflict-box>summary{cursor:pointer}
 
 /* Misafir girişi: dolap, geçmiş ve kayıt anahtarı gizli (gate.mjs html[data-role=guest] koyar) */
 html[data-role=guest] #cabinetNav,html[data-role=guest] #historyNav,html[data-role=guest] #cabinetView,html[data-role=guest] .find-head .view-tools,html[data-role=guest] .board-switch{display:none!important}
+
+/* İpuçları kutusu (yan not) */
+.tips-box{margin:10px 0 0 auto;max-width:400px;padding:10px 14px;border:1px solid rgba(255,196,94,.35);border-radius:var(--r-md);background:rgba(255,196,94,.06)}
+.tips-box>summary{display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:700;color:var(--text)}
+.tips-box>summary small{margin-left:auto;color:var(--muted)}
+.tips-box h4{margin:12px 0 6px;font:700 13px var(--sans);color:var(--amber)}
+.tips-box ul{margin:0;padding:0;list-style:none;display:grid;gap:10px}
+.tips-box li{display:grid;gap:4px}
+.tips-box li p{margin:0;line-height:1.5;color:var(--text-2)}
+.tip-head{display:flex;align-items:center;gap:8px}
+.tips-foot{margin-top:10px}
+.remedy-mode .tips-box,.constitution-mode .tips-box{display:none!important}
+@media(max-width:760px){.tips-box{max-width:none;margin-left:0}}
