@@ -1,15 +1,15 @@
 // Remedi bul: şikâyeti yaz, kaynakta adı geçen remediler hemen sıralansın; modalitelerle daralt veya grupla.
 // Kayıt/eşitleme kodu önceki sürümle aynıdır.
-import {loadMemory,getMemory,subscribeMemory,saveSessions} from './memory-client.mjs?v=mx4qeh76';
-import {buildCandidates} from './assistant-engine.mjs?v=mx4qeh76';
-import {axes,norm,evidence} from './search.mjs?v=mx4qeh76';
-import {setView} from './shell.mjs?v=mx4qeh76';
-import {iconNode,axisIcons} from './icons.mjs?v=mx4qeh76';
-import {buildClusters} from './symptom-map.mjs?v=mx4qeh76';
-import {favoriteButton} from './favorites.mjs?v=mx4qeh76';
-import {handDrawing} from './sujok-hand.mjs?v=mx4qeh76';
-import {initConstitution} from './constitution-ui.mjs?v=mx4qeh76';
-import {matchSymptoms,matchRemedies,matchTissueSalt,symptomsForRemedy,remedyProfile,axisSummary} from './find.mjs?v=mx4qeh76';
+import {loadMemory,getMemory,subscribeMemory,saveSessions} from './memory-client.mjs?v=mx4rsnyx';
+import {buildCandidates} from './assistant-engine.mjs?v=mx4rsnyx';
+import {axes,norm,evidence} from './search.mjs?v=mx4rsnyx';
+import {setView} from './shell.mjs?v=mx4rsnyx';
+import {iconNode,axisIcons} from './icons.mjs?v=mx4rsnyx';
+import {buildClusters} from './symptom-map.mjs?v=mx4rsnyx';
+import {favoriteButton} from './favorites.mjs?v=mx4rsnyx';
+import {handDrawing} from './sujok-hand.mjs?v=mx4rsnyx';
+import {initConstitution} from './constitution-ui.mjs?v=mx4rsnyx';
+import {matchSymptoms,matchRemedies,matchTissueSalt,tissueSaltCandidates,symptomsForRemedy,remedyProfile,axisSummary} from './find.mjs?v=mx4rsnyx';
 const $=id=>document.getElementById(id);
 const e=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 const button=(label,fn,cls='chip')=>{const b=e('button',label,cls);b.type='button';b.onclick=fn;return b;};
@@ -145,6 +145,9 @@ export async function initAssistant(hooks){
  // ---------- Görünüm ----------
  function renderChips(){const box=$('symptomChips');box.replaceChildren();
   if(!query&&!selected.length){box.append(e('span','Ya da bir alandan seç','kicker muted'));const wrap=e('div',undefined,'browse');for(const c of clusters){const d=e('details',undefined,'browse-group');const s=e('summary');s.append(iconNode(c.icon),e('span',c.label),e('small',String(c.items.length),'mono'));d.append(s);const row=e('div',undefined,'chip-row');for(const item of c.items)row.append(button(item.record.title,()=>{remedyHits=[];saltHit=null;input.value=item.record.title;query=item.record.title;$('clearFind').hidden=false;selected=[item.record.id];filters={};groupAxis=null;render();scheduleSave();},'chip'));d.append(row);wrap.append(d);}box.append(wrap);return;}
+  // Kısmi doku tuzu adı (ör. "calcium"): olası tuzlar düğme olarak; tıklayınca tuz kartı açılır.
+  const saltChoices=query&&!saltHit&&!selected.length?tissueSaltCandidates(query):[];
+  if(saltChoices.length){const row=e('div',undefined,'chip-row salt-choices');row.append(e('span','Doku tuzu:','kicker muted'));for(const s of saltChoices)row.append(button('No. '+s.number+' · '+s.name,()=>{input.value=s.name;runQuery(s.name);},'chip'));box.append(row);}
   if(saltHit&&!selected.length){box.append(e('span','“'+query+'” bir doku tuzu (No. '+saltHit.number+'). Kartta ne için kullanıldığını'+(saltHit.remedy?', aşağıda aynı maddenin homeopatik remedisini':'')+' görebilirsiniz.','muted small'));return;}
   if(remedyHits.length&&!selected.length){box.append(e('span','“'+query+'” bir remedi adı. Kartta remedinin özelliklerini ve geçtiği şikâyetleri görebilirsiniz.','muted small'));return;}
   const all=query?matchSymptoms(records,query):[],top=all[0]?.score||0,matches=all.filter(m=>m.score>=top*.45).slice(0,8);

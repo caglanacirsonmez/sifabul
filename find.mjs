@@ -1,5 +1,5 @@
 // Hızlı bulma yardımcıları: serbest yazıdan semptom kaynağı eşleme ve remedi modalite profili. DOM kullanmaz; testlenebilir.
-import {axes,norm,evidence} from './search.mjs?v=mx4qeh76';
+import {axes,norm,evidence} from './search.mjs?v=mx4rsnyx';
 
 const tokens=s=>norm(s).replace(/[^a-z0-9çğıöşü\s]/g,' ').split(/\s+/).filter(t=>t.length>=2);
 const stem=t=>t.slice(0,Math.max(3,Math.min(4,t.length)));
@@ -92,6 +92,12 @@ function saltInfo(article){
   else if(section==='onemli bilgilendirme'&&!out.note&&!t.startsWith('['))out.note=t.replace(/\*\*/g,'');
  }
  return out;
+}
+
+/** Kısmi ad ("calcium", "kali", "natrium phos") için olası doku tuzları: her yazılan kelime, bir ad kelimesinin başı olmalı (ilk kelime en az 3 harf). */
+export function tissueSaltCandidates(query){
+ const q=plain(query);if(q.length<3)return [];const words=q.split(' ');
+ return SALTS.filter(([,,aliases])=>aliases.some(a=>{const aw=a.split(' ');return words.length<=aw.length&&words.every((w,i)=>w.length>=(i?2:3)&&aw[i].startsWith(w));})).map(([number,name])=>({number,name}));
 }
 
 /** Yazılan ad bir doku tuzuysa tuz kartı bilgisini döndürür: "calcium phosphoricum", "calc phos", "doku tuzu 2", "no 2". */
