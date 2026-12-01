@@ -1,15 +1,15 @@
 // Remedi bul: şikâyeti yaz, kaynakta adı geçen remediler hemen sıralansın; modalitelerle daralt veya grupla.
 // Kayıt/eşitleme kodu önceki sürümle aynıdır.
-import {loadMemory,getMemory,subscribeMemory,saveSessions} from './memory-client.mjs?v=mx0wb8y3';
-import {buildCandidates} from './assistant-engine.mjs?v=mx0wb8y3';
-import {axes,norm,evidence} from './search.mjs?v=mx0wb8y3';
-import {setView} from './shell.mjs?v=mx0wb8y3';
-import {iconNode,axisIcons} from './icons.mjs?v=mx0wb8y3';
-import {buildClusters} from './symptom-map.mjs?v=mx0wb8y3';
-import {favoriteButton} from './favorites.mjs?v=mx0wb8y3';
-import {handDrawing} from './sujok-hand.mjs?v=mx0wb8y3';
-import {initConstitution} from './constitution-ui.mjs?v=mx0wb8y3';
-import {matchSymptoms,matchRemedies,symptomsForRemedy,remedyProfile,axisSummary} from './find.mjs?v=mx0wb8y3';
+import {loadMemory,getMemory,subscribeMemory,saveSessions} from './memory-client.mjs?v=mx4e2sqj';
+import {buildCandidates} from './assistant-engine.mjs?v=mx4e2sqj';
+import {axes,norm,evidence} from './search.mjs?v=mx4e2sqj';
+import {setView} from './shell.mjs?v=mx4e2sqj';
+import {iconNode,axisIcons} from './icons.mjs?v=mx4e2sqj';
+import {buildClusters} from './symptom-map.mjs?v=mx4e2sqj';
+import {favoriteButton} from './favorites.mjs?v=mx4e2sqj';
+import {handDrawing} from './sujok-hand.mjs?v=mx4e2sqj';
+import {initConstitution} from './constitution-ui.mjs?v=mx4e2sqj';
+import {matchSymptoms,matchRemedies,symptomsForRemedy,remedyProfile,axisSummary} from './find.mjs?v=mx4e2sqj';
 const $=id=>document.getElementById(id);
 const e=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 const button=(label,fn,cls='chip')=>{const b=e('button',label,cls);b.type='button';b.onclick=fn;return b;};
@@ -160,7 +160,7 @@ export async function initAssistant(hooks){
    if(i>=0){const bullets=bulletsFrom(s.original,i+1);if(bullets.length)out.push({heading:s.title+' için ayırıcı özellikler',source:s,line:i+1,bullets});continue;}
    const extra=(s.extraRemedies||[]).find(x=>key(x.title)===key(record.title));
    // Eğitim sunumundan gelen bağlantının gerekçesi aşağıdaki sunum notu kutusunda zaten görünür.
-   if(extra&&!extra.reason.startsWith('Eğitim sunumu: '))out.push({heading:s.title+' ile ilişkisi',source:record,line:1,bullets:[{text:extra.reason,line:0}],note:extra.origin});}
+   if(extra&&!extra.fromNote&&!extra.reason.startsWith('Eğitim sunumu: '))out.push({heading:s.title+' ile ilişkisi',source:record,line:1,bullets:[{text:extra.reason,line:0}],note:extra.origin});}
   if(!out.length||record.origin){const lines=record.original.split('\n');const i=lines.findIndex(l=>/^##\s+Anahtar Belirtiler/.test(l));
    if(i>=0){const bullets=bulletsFrom(record.original,i+1);if(bullets.length)out.push({heading:'Anahtar belirtiler',source:record,line:i+1,bullets});}
    // Holirem'in kısa remedi sayfalarında (ör. yeni eklenenler) yalnız tanıtım paragrafı vardır.
@@ -168,7 +168,7 @@ export async function initAssistant(hooks){
   // Holirem eğitim sunumlarından ayırıcı notlar (Belgeler/Ek/ayirici-notlar.json): seçili şikâyete ait olanlar ve genel notlar.
   const picked=selected.map(id=>records.find(r=>r.id===id)?.title).filter(Boolean),groups=new Map();
   for(const n of record.deckNotes||[])if(!picked.length||!n.symptoms.length||n.symptoms.some(t=>picked.includes(t))){if(!groups.has(n.sourceId))groups.set(n.sourceId,[]);groups.get(n.sourceId).push(n);}
-  for(const [sid,ns] of groups){const src=records.find(r=>r.id===sid);if(src)out.push({heading:'Eğitim sunumu · ayırıcı not',source:src,line:ns[0].line,bullets:ns.map(n=>({text:'Slayt '+n.slide+': '+n.text,line:0})),deck:true});}
+  for(const [sid,ns] of groups){const src=records.find(r=>r.id===sid);if(src)out.push({heading:ns[0].slide?'Eğitim sunumu · ayırıcı not':src.title,source:src,line:ns[0].line,bullets:ns.map(n=>({text:(n.slide?'Slayt '+n.slide+': ':'')+n.text,line:0})),deck:true});}
   return out;
  }
  function remedyRow(row,index){const {record}=row;const profile=profileOf(record),owned=saved.inventory.includes(record.id),open=expanded.has(record.id);
