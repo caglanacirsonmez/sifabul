@@ -1,15 +1,15 @@
 // Remedi bul: şikâyeti yaz, kaynakta adı geçen remediler hemen sıralansın; modalitelerle daralt veya grupla.
 // Kayıt/eşitleme kodu önceki sürümle aynıdır.
-import {loadMemory,getMemory,subscribeMemory,saveSessions} from './memory-client.mjs?v=mx4o08pm';
-import {buildCandidates} from './assistant-engine.mjs?v=mx4o08pm';
-import {axes,norm,evidence} from './search.mjs?v=mx4o08pm';
-import {setView} from './shell.mjs?v=mx4o08pm';
-import {iconNode,axisIcons} from './icons.mjs?v=mx4o08pm';
-import {buildClusters} from './symptom-map.mjs?v=mx4o08pm';
-import {favoriteButton} from './favorites.mjs?v=mx4o08pm';
-import {handDrawing} from './sujok-hand.mjs?v=mx4o08pm';
-import {initConstitution} from './constitution-ui.mjs?v=mx4o08pm';
-import {matchSymptoms,matchRemedies,symptomsForRemedy,remedyProfile,axisSummary} from './find.mjs?v=mx4o08pm';
+import {loadMemory,getMemory,subscribeMemory,saveSessions} from './memory-client.mjs?v=mx4oe27w';
+import {buildCandidates} from './assistant-engine.mjs?v=mx4oe27w';
+import {axes,norm,evidence} from './search.mjs?v=mx4oe27w';
+import {setView} from './shell.mjs?v=mx4oe27w';
+import {iconNode,axisIcons} from './icons.mjs?v=mx4oe27w';
+import {buildClusters} from './symptom-map.mjs?v=mx4oe27w';
+import {favoriteButton} from './favorites.mjs?v=mx4oe27w';
+import {handDrawing} from './sujok-hand.mjs?v=mx4oe27w';
+import {initConstitution} from './constitution-ui.mjs?v=mx4oe27w';
+import {matchSymptoms,matchRemedies,symptomsForRemedy,remedyProfile,axisSummary} from './find.mjs?v=mx4oe27w';
 const $=id=>document.getElementById(id);
 const e=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 const button=(label,fn,cls='chip')=>{const b=e('button',label,cls);b.type='button';b.onclick=fn;return b;};
@@ -251,8 +251,8 @@ function methodsFor(ids){
   const groups=new Map();for(const t of tips){if(!groups.has(t.group))groups.set(t.group,[]);groups.get(t.group).push(t);}
   for(const [g,list] of groups){d.append(e('h4',g));const ul=e('ul');
    for(const t of list){const li=e('li');const row=e('div',undefined,'tip-head');row.append(e('b',t.title));
-    row.append(infoToggle(li,pop=>{const rec=records.find(r=>r.id===t.source);for(const r of t.refs)pop.append(e('p','“'+r.quote+'” (satır '+r.line+')','small'));pop.append(e('p',rec?.title||t.source,'muted small'));if(rec)pop.append(button('Kaynağı aç',()=>hooks.openSource(rec),'text-button cite'));}));
-    li.append(row,e('p',t.short,'small'));ul.append(li);}
+    row.append(infoToggle(li,pop=>{if(t.source==='kullanici'){pop.append(e('p','Sizin notunuz'+(t.addedAt?' · '+t.addedAt.split('-').reverse().join('.'):''),'muted small'));return;}const rec=records.find(r=>r.id===t.source);for(const r of t.refs)pop.append(e('p','“'+r.quote+'” (satır '+r.line+')','small'));pop.append(e('p',rec?.title||t.source,'muted small'));if(rec)pop.append(button('Kaynağı aç',()=>hooks.openSource(rec),'text-button cite'));}));
+    li.append(row,e('p',t.short,'small'));if(t.warn)li.append(e('p',t.warn,'small tip-warn'));ul.append(li);}
    d.append(ul);}
   box.replaceChildren(d);
  }
