@@ -1,5 +1,5 @@
 // Hızlı bulma yardımcıları: serbest yazıdan semptom kaynağı eşleme ve remedi modalite profili. DOM kullanmaz; testlenebilir.
-import {axes,norm,evidence} from './search.mjs?v=mx4oe27w';
+import {axes,norm,evidence} from './search.mjs?v=mx4qeh76';
 
 const tokens=s=>norm(s).replace(/[^a-z0-9çğıöşü\s]/g,' ').split(/\s+/).filter(t=>t.length>=2);
 const stem=t=>t.slice(0,Math.max(3,Math.min(4,t.length)));
@@ -61,4 +61,50 @@ export function symptomsForRemedy(records,remedy){
  const key=t=>norm(t).replace(/[*_`]/g,'').replace(/\s*\(.*?\)\s*/g,' ').replace(/\s+/g,' ').trim();
  const k=key(remedy.title);
  return records.filter(r=>r.category==='symptoms'&&([...r.original.matchAll(/^###\s+(.+)$/gm)].some(m=>key(m[1])===k)||(r.extraRemedies||[]).some(x=>key(x.title)===k)));
+}
+
+// Schüssler doku tuzları: Almanca/Latince adı, homeopatik remedi adı ve kısaltması aynı tuza çıkar.
+// Bilgi kartı "No. N …" kaynak yazısından birebir alınır; metin değiştirilmez.
+const SALTS=[
+ [1,'Calcium fluoratum',['calcium fluoratum','calcarea fluorica','calc fluor','calc fluorica','calcium fluoride'],null],
+ [2,'Calcium phosphoricum',['calcium phosphoricum','calcarea phosphorica','calc phos','calcium phosphate'],'remedies/calcarea-phosphorica'],
+ [3,'Ferrum phosphoricum',['ferrum phosphoricum','ferrum phos','ferr phos','ferrum phosphate'],'remedies/ferrum-phosphoricum'],
+ [4,'Kalium chloratum',['kalium chloratum','kali muriaticum','kali mur','kalium muriaticum','kali chloratum'],'remedies/kali-muriaticum'],
+ [5,'Kalium phosphoricum',['kalium phosphoricum','kali phosphoricum','kali phos'],'remedies/kali-phosphoricum'],
+ [6,'Kalium sulfuricum',['kalium sulfuricum','kalium sulphuricum','kali sulphuricum','kali sulfuricum','kali sulph','kali sulf'],null],
+ [7,'Magnesium phosphoricum',['magnesium phosphoricum','magnesia phosphorica','mag phos','magnesium phos'],'remedies/magnesia-phosphorica'],
+ [8,'Natrium chloratum',['natrium chloratum','natrum muriaticum','natrium muriaticum','nat mur','natrum mur'],'remedies/natrum-muriaticum'],
+ [9,'Natrium phosphoricum',['natrium phosphoricum','natrum phosphoricum','nat phos'],null],
+ [10,'Natrium sulfuricum',['natrium sulfuricum','natrium sulphuricum','natrum sulphuricum','natrum sulfuricum','nat sulph','nat sulf'],null],
+ [11,'Silicea',['silicea','silica','acidum silicicum'],'remedies/silicea'],
+ [12,'Calcium sulfuricum',['calcium sulfuricum','calcium sulphuricum','calcarea sulphurica','calcarea sulfurica','calc sulph','calc sulf'],'remedies/calcarea-sulphurica']
+];
+const plain=s=>norm(s).replace(/[^a-z0-9\s]/g,' ').replace(/\s+/g,' ').trim();
+
+/** Kaynak yazısından kart bilgisi: formül satırı, giriş paragrafı, genel etki alanları ve anahtar kelime (hepsi birebir). */
+function saltInfo(article){
+ const lines=(article?.original||'').split('\n');const out={formula:'',intro:'',areas:[],keyword:'',note:''};let section='';
+ for(const raw of lines){const t=raw.trim();if(!t||t==='---')continue;
+  const h=t.match(/^(#{1,6})\s+(.+)$/);if(h){const key=norm(h[2]);if(h[1].length<=2||key==='onemli bilgilendirme')section=h[1].length===1?'title':key;continue;}
+  const k=t.match(/^\*\*Anahtar kelime:\s*(.+?)\*\*$/i);if(k){out.keyword=k[1].trim();continue;}
+  if(section==='title'){if(!out.formula&&t.includes('='))out.formula=t.replace(/\*\*/g,'');else if(!out.intro)out.intro=t.replace(/\*\*/g,'');}
+  else if(section==='genel etki alanlari'&&/^[•\-*]\s*/.test(t))out.areas.push(t.replace(/^[•\-*]\s*/,'').trim());
+  else if(section==='onemli bilgilendirme'&&!out.note&&!t.startsWith('['))out.note=t.replace(/\*\*/g,'');
+ }
+ return out;
+}
+
+/** Yazılan ad bir doku tuzuysa tuz kartı bilgisini döndürür: "calcium phosphoricum", "calc phos", "doku tuzu 2", "no 2". */
+export function matchTissueSalt(records,query){
+ const q=plain(query);if(q.length<3)return null;
+ const num=q.match(/^(?:no|numara|doku tuzu|schussler|tuz)\s*(\d{1,2})$|^(\d{1,2})\s*(?:no|numara|nolu|numarali)?\s*(?:doku tuzu|schussler)$/);
+ const n=num?Number(num[1]||num[2]):0;
+ const words=q.split(' ');
+ const salt=SALTS.find(([no,,aliases])=>no===n||aliases.some(a=>a===q||(words.length>=2&&a.split(' ').length===words.length&&a.split(' ').every((w,i)=>w.startsWith(words[i])&&words[i].length>=3))));
+ if(!salt)return null;
+ const [no,name,,remedyId]=salt;
+ const prefix='articles/no-'+no+'-';
+ const article=records.find(r=>r.category==='articles'&&r.id.startsWith(prefix));
+ const deep=records.find(r=>r.category==='articles'&&new RegExp('-'+no+'$').test(r.id)&&plain(r.title).startsWith(plain(name).split(' ')[0]));
+ return {number:no,name,article:article||null,deepArticle:deep||null,remedy:records.find(r=>r.id===remedyId)||null,...saltInfo(article)};
 }

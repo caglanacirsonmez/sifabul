@@ -838,3 +838,11 @@ html[data-role=guest] #cabinetNav,html[data-role=guest] #historyNav,html[data-ro
 .remedy-mode .tips-side,.constitution-mode .tips-side{display:none!important}
 @media(max-width:980px){.find-grid,.method-mode .find-grid{grid-template-columns:minmax(0,1fr)!important}.tips-side{position:relative;top:auto;order:-1;padding:10px 14px}}
 .tip-warn{color:var(--amber)!important;font-size:12.5px!important}
+/* Doku tuzu kartı (arama bir Schüssler tuzu adıysa) */
+.salt-card{margin-bottom:12px}
+.salt-formula{margin:0;font:700 15px var(--round);color:var(--text)}
+.salt-sub{margin:4px 0 0;font:600 12px var(--mono);text-transform:uppercase;letter-spacing:.04em;color:var(--text-2)}
+.salt-areas{margin:0;padding-left:18px;display:grid;gap:4px}
+.salt-card .chip-row .chip{display:inline-flex;align-items:center;gap:6px}
+.salt-card .chip .icon{width:14px;height:14px}
+.salt-remedy-head{margin:6px 0 8px;font:600 12px var(--mono);text-transform:uppercase;letter-spacing:.04em;color:var(--text-2)}
