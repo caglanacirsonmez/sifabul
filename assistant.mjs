@@ -1,15 +1,15 @@
 // Remedi bul: şikâyeti yaz, kaynakta adı geçen remediler hemen sıralansın; modalitelerle daralt veya grupla.
 // Kayıt/eşitleme kodu önceki sürümle aynıdır.
-import {loadMemory,getMemory,subscribeMemory,saveSessions} from './memory-client.mjs?v=mx4n471l';
-import {buildCandidates} from './assistant-engine.mjs?v=mx4n471l';
-import {axes,norm,evidence} from './search.mjs?v=mx4n471l';
-import {setView} from './shell.mjs?v=mx4n471l';
-import {iconNode,axisIcons} from './icons.mjs?v=mx4n471l';
-import {buildClusters} from './symptom-map.mjs?v=mx4n471l';
-import {favoriteButton} from './favorites.mjs?v=mx4n471l';
-import {handDrawing} from './sujok-hand.mjs?v=mx4n471l';
-import {initConstitution} from './constitution-ui.mjs?v=mx4n471l';
-import {matchSymptoms,matchRemedies,symptomsForRemedy,remedyProfile,axisSummary} from './find.mjs?v=mx4n471l';
+import {loadMemory,getMemory,subscribeMemory,saveSessions} from './memory-client.mjs?v=mx4nkdcm';
+import {buildCandidates} from './assistant-engine.mjs?v=mx4nkdcm';
+import {axes,norm,evidence} from './search.mjs?v=mx4nkdcm';
+import {setView} from './shell.mjs?v=mx4nkdcm';
+import {iconNode,axisIcons} from './icons.mjs?v=mx4nkdcm';
+import {buildClusters} from './symptom-map.mjs?v=mx4nkdcm';
+import {favoriteButton} from './favorites.mjs?v=mx4nkdcm';
+import {handDrawing} from './sujok-hand.mjs?v=mx4nkdcm';
+import {initConstitution} from './constitution-ui.mjs?v=mx4nkdcm';
+import {matchSymptoms,matchRemedies,symptomsForRemedy,remedyProfile,axisSummary} from './find.mjs?v=mx4nkdcm';
 const $=id=>document.getElementById(id);
 const e=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 const button=(label,fn,cls='chip')=>{const b=e('button',label,cls);b.type='button';b.onclick=fn;return b;};
@@ -40,7 +40,6 @@ export async function initAssistant(hooks){
  </header>
  <form id="findForm" class="find-bar" role="search" autocomplete="off"><span class="find-icon" data-icon="search"></span><label class="sr-only" for="findInput">Şikâyet</label><input id="findInput" type="search" placeholder="Şikâyet ya da remedi adı · ör. burun tıkanıklığı, Pulsatilla" enterkeyhint="search"><button id="clearFind" class="icon-button" type="button" aria-label="Aramayı temizle" data-icon="close" hidden></button></form>
  <div id="symptomChips" class="symptom-chips" aria-live="polite"></div>
- <details id="tipsBox" class="tips-box" hidden></details>
  <div id="methodTabs" class="method-tabs" role="tablist" aria-label="Yöntem" hidden></div>
  <div class="find-grid">
   <section class="results-col" aria-label="Remedi listesi">
@@ -51,6 +50,7 @@ export async function initAssistant(hooks){
    <div id="excludedBox"></div>
    <div id="assistantSummary" aria-live="polite"></div>
   </section>
+  <aside id="tipsBox" class="tips-side" aria-label="İpuçları" hidden></aside>
   <aside id="board" class="board" aria-label="Modaliteye göre ayrıştır">
    <button id="boardToggle" class="board-toggle" type="button" aria-expanded="false" aria-controls="axisBoard"><span data-icon="filter"></span><span>Ayrıştır</span><small id="boardBadge"></small></button>
    <div class="board-body"><div class="board-head"><h2>Ayrıştır</h2><p>Şikâyet hangi durumda artıyor, hangisinde azalıyor? Dokun, liste daralsın. Grupla ile listeyi o modaliteye göre böl.</p></div><div id="axisBoard" class="axis-board"></div><label class="switch board-switch"><input type="checkbox" id="onlyOwned"><span class="switch-track"></span><span>Yalnız dolabımdakiler <small id="ownedCount"></small></span></label></div>
@@ -240,20 +240,21 @@ function methodsFor(ids){
  function shortText(text,max=170){const t=String(text).trim();if(t.length<=max)return [t,''];const cut=t.slice(0,max);const i=Math.max(cut.lastIndexOf('. '),cut.lastIndexOf('; '));const at=i>60?i+1:cut.lastIndexOf(' ');return [t.slice(0,at).trim(),t.slice(at).trim()];}
  function textWithMore(text){const [a,b]=shortText(text);const p=e('p',a,'method-text');if(b){const more=button('devamı',()=>{p.textContent=a+' '+b;},'text-button more-link');p.append(' ',more);}return p;}
  // İpuçları kutusu: seçili şikâyetler için kaynaktaki kısa ipuçları (Belgeler/Yontemler/ipuclari.json).
+ // İpuçları: sağ sütunda (telefonda listenin üstünde, açılır). Şikâyete özel ipuçları + her durumda geçerli kısa notlar.
  function renderTips(){
   const box=$('tipsBox');const seen=new Set(),tips=[];
   for(const id of selected)for(const t of methods?.tips?.bySymptom?.[id]||[]){const k=t.source+'|'+t.line;if(!seen.has(k)){seen.add(k);tips.push(t);}}
-  box.hidden=!tips.length;if(!tips.length){box.replaceChildren();return;}
-  const wasOpen=box.open;
-  box.replaceChildren();const sum=e('summary');sum.append(e('span','💡','tips-icon'),e('span','İpuçları'),e('small',String(tips.length),'mono'));box.append(sum);
+  for(const t of methods?.tips?.general||[])tips.push(t);
+  box.hidden=!selected.length||!tips.length;if(box.hidden){box.replaceChildren();return;}
+  const prev=box.querySelector('details');const desktop=matchMedia('(min-width: 981px)').matches;
+  const d=e('details');d.open=desktop||!!prev?.open;const sum=e('summary');sum.append(e('span','💡','tips-icon'),e('span','İpuçları'));d.append(sum);
   const groups=new Map();for(const t of tips){if(!groups.has(t.group))groups.set(t.group,[]);groups.get(t.group).push(t);}
-  for(const [g,list] of groups){box.append(e('h4',g));const ul=e('ul');
-   for(const t of list){const li=e('li');const row=e('div',undefined,'tip-head');row.append(e('b',t.title));
-    row.append(infoToggle(li,pop=>{const rec=records.find(r=>r.id===t.source);pop.append(e('p','Holirem · '+(rec?.title||t.source)+' · satır '+t.line,'small'));if(rec)pop.append(button('Kaynağı aç',()=>hooks.openSource(rec),'text-button cite'));}));
-    li.append(row,e('p',t.quote,'small'));ul.append(li);}
-   box.append(ul);}
-  const f=methods.tips.footer;if(f)box.append(e('p',f.quote,'muted small tips-foot'));
-  box.open=wasOpen;
+  for(const [g,list] of groups){d.append(e('h4',g));const ul=e('ul');
+   for(const t of list){const li=e('li');const [cut,rest]=shortText(t.quote,110),short=rest?cut.replace(/[,;:]$/,'')+'…':cut;const row=e('div',undefined,'tip-head');row.append(e('b',t.title));
+    row.append(infoToggle(li,pop=>{pop.append(e('p',t.quote,'small'));const rec=records.find(r=>r.id===t.source);pop.append(e('p',(rec?.title||t.source)+' · satır '+t.line,'muted small'));if(rec)pop.append(button('Kaynağı aç',()=>hooks.openSource(rec),'text-button cite'));}));
+    li.append(row,e('p',short,'small'));ul.append(li);}
+   d.append(ul);}
+  box.replaceChildren(d);
  }
  function renderMethodPanel(data){
   const panel=$('methodPanel'),head=$('resultsHead');panel.replaceChildren();head.replaceChildren();
