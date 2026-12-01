@@ -1,9 +1,9 @@
 // Bul sayfasında "Akut | Yapısal" anahtarı. Akut: mevcut şikâyet araması + potens/doz notu.
 // Yapısal: kişinin genel yapısını soran anket; sonuçta Holirem remedi sayfalarıyla en çok örtüşen remediler,
 // her eşleşme satır kaynağıyla. Yanıtlar ve seçili mod bu cihazın tarayıcısında saklanır.
-import {QUESTIONS,indexRemedies,scoreConstitution} from './constitution.mjs?v=mx4f1eaq';
-import {iconNode} from './icons.mjs?v=mx4f1eaq';
-import {favoriteButton} from './favorites.mjs?v=mx4f1eaq';
+import {QUESTIONS,indexRemedies,scoreConstitution} from './constitution.mjs?v=mx4ferni';
+import {iconNode} from './icons.mjs?v=mx4ferni';
+import {favoriteButton} from './favorites.mjs?v=mx4ferni';
 const KEY='sifabul.constitution.v1';
 const POTENCY_ID='articles/potens-ve-dozlama';
 const e=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
