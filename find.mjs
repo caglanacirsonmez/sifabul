@@ -1,5 +1,5 @@
 // Hızlı bulma yardımcıları: serbest yazıdan semptom kaynağı eşleme ve remedi modalite profili. DOM kullanmaz; testlenebilir.
-import {axes,norm,evidence} from './search.mjs?v=mx7jun16';
+import {axes,norm,evidence} from './search.mjs?v=mx7ku167';
 
 const tokens=s=>norm(s).replace(/[^a-z0-9çğıöşü\s]/g,' ').split(/\s+/).filter(t=>t.length>=2);
 const stem=t=>t.slice(0,Math.max(3,Math.min(4,t.length)));
@@ -31,7 +31,7 @@ export function matchSymptoms(records,query){
 }
 
 /** Sorgu sözcüğünün kökü: "kaşıntılı", "kaşıntılar" → "kasinti"; "dönmesi" → "donme"; "vajinal" → "vajina". */
-const root=t=>{let r=t.replace(/(lari|leri|lar|ler|si|su|li|lu)$/,'');if(r.length<4)r=t;return /[aei]nal$/.test(r)&&r.length>=6?r.slice(0,-1):r;};
+const root=t=>{let r=t.replace(/(lari|leri|lar|ler|si|su|li|lu)$/,'');if(r.length<4)r=t;if(/^.{3,}g[iu]$/.test(r))r=r.slice(0,-2)+'k';return /[aei]nal$/.test(r)&&r.length>=6?r.slice(0,-1):r;};
 const STOP=new Set('ve ile icin bir bu su da de mi mu ya gibi cok daha en ne var yok olan olarak'.split(' '));
 /** Sözcük eşleyici: kök sözcük başında aranır; "ayak→ayağı", "burun→burnu" değişimleri tanınır, üç harfliler yalnız çekim ekiyle ("süt" → "sütü"). */
 function matcher(t){
@@ -87,10 +87,20 @@ export function matchMethods(methods,records,query){
  for(const [sid,cards] of Object.entries(methods.docs?.sujok?.bySymptom||{}))for(const x of cards)add('sujok',sid,x.seed,[x.seed,x.where,x.note]);
  return [...out.values()].sort((a,b)=>b.lines.length-a.lines.length||a.symptom.localeCompare(b.symptom,'tr'));
 }
+/** Klasik kitaplarda (Boericke, Kent) geçen remediler: Türkçe terimin karşılığı klasik-terimler.json'dadır. Terim yoksa boş. */
+export function matchClassics(methods,records,query){
+ const q=tokens(query).filter(t=>!STOP.has(t)),ms=queryMatchers(query);if(!q.length||ms.length!==q.length)return [];
+ const fits=name=>{const w=tokens(name);return w.length===ms.length&&ms.every((m,i)=>m.test(w[i])||inflected(q[i],w[i])||(w[i].length>=5&&q[i].startsWith(w[i])));};
+ const term=(methods?.classics||[]).find(t=>t.names.some(n=>norm(n)===norm(query).trim()))||(methods?.classics||[]).find(t=>t.names.some(fits));if(!term)return [];
+ const byId=new Map(records.map(r=>[r.id,r]));
+ return term.hits.filter(h=>byId.has(h.id)).map(h=>({record:byId.get(h.id),lines:h.lines.map(l=>({...l,classic:true,section:(l.book==='kent'?'Kent':'Boericke')+(l.section?' · '+l.section:'')}))}));
+}
 /** Yazılanın tamamı bir şikâyet başlığında yoksa arama metin içinden yürür (primary); varsa metin sonuçları ek liste olur. Hiç geçmiyorsa null. */
 export function contentSearch(records,query,methods=null){
  const c=matchContent(records,query);c.methods=matchMethods(methods,records,query);
- if(!c.symptoms.length&&!c.articles.length&&!c.remedies.length&&!c.methods.length)return null;
+ // Çok yaygın terimlerde Holirem'de geçmeyen klasik remedilerin yalnız ilk 15'i (iki kitapta birden geçenler önce).
+ const own=new Set(c.remedies.map(x=>x.record.id));let extra=0;c.classic=matchClassics(methods,records,query).filter(x=>own.has(x.record.id)||extra++<15);
+ if(!c.classic.length&&!c.symptoms.length&&!c.articles.length&&!c.remedies.length&&!c.methods.length)return null;
  c.titles=matchSymptoms(records,query).map(m=>m.record).filter(r=>tokens(query).some(t=>!STOP.has(t)&&titleHasQuery(r,t))).slice(0,6);
  c.primary=!matchSymptoms(records,query).some(m=>titleHasQuery(m.record,query));
  return c;

@@ -866,3 +866,4 @@ mark{background:rgba(198,243,109,.22);color:var(--lime);border-radius:4px;paddin
 .content-more{flex-basis:100%}.content-more summary{cursor:pointer;color:var(--muted);font-size:13px;padding:6px 0}.content-more .symptom-chips{margin:8px 0 0}
 .symptom-chip,.chip{max-width:100%}
 .symptom-chip{text-align:left}
+.classic-line a{color:var(--mint);font-weight:600;text-decoration:none}.classic-line q{font-style:italic}

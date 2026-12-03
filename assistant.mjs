@@ -1,15 +1,15 @@
 // Remedi bul: şikâyeti yaz, kaynakta adı geçen remediler hemen sıralansın; modalitelerle daralt veya grupla.
 // Kayıt/eşitleme kodu önceki sürümle aynıdır.
-import {loadMemory,getMemory,subscribeMemory,saveSessions} from './memory-client.mjs?v=mx7jun16';
-import {buildCandidates} from './assistant-engine.mjs?v=mx7jun16';
-import {axes,norm,evidence} from './search.mjs?v=mx7jun16';
-import {setView} from './shell.mjs?v=mx7jun16';
-import {iconNode,axisIcons} from './icons.mjs?v=mx7jun16';
-import {buildClusters} from './symptom-map.mjs?v=mx7jun16';
-import {favoriteButton} from './favorites.mjs?v=mx7jun16';
-import {handDrawing} from './sujok-hand.mjs?v=mx7jun16';
-import {initConstitution} from './constitution-ui.mjs?v=mx7jun16';
-import {matchSymptoms,matchRemedies,matchTissueSalt,tissueSaltCandidates,contentSearch,highlightParts,symptomsForRemedy,remedyProfile,axisSummary} from './find.mjs?v=mx7jun16';
+import {loadMemory,getMemory,subscribeMemory,saveSessions} from './memory-client.mjs?v=mx7ku167';
+import {buildCandidates} from './assistant-engine.mjs?v=mx7ku167';
+import {axes,norm,evidence} from './search.mjs?v=mx7ku167';
+import {setView} from './shell.mjs?v=mx7ku167';
+import {iconNode,axisIcons} from './icons.mjs?v=mx7ku167';
+import {buildClusters} from './symptom-map.mjs?v=mx7ku167';
+import {favoriteButton} from './favorites.mjs?v=mx7ku167';
+import {handDrawing} from './sujok-hand.mjs?v=mx7ku167';
+import {initConstitution} from './constitution-ui.mjs?v=mx7ku167';
+import {matchSymptoms,matchRemedies,matchTissueSalt,tissueSaltCandidates,contentSearch,highlightParts,symptomsForRemedy,remedyProfile,axisSummary} from './find.mjs?v=mx7ku167';
 const $=id=>document.getElementById(id);
 const e=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 const button=(label,fn,cls='chip')=>{const b=e('button',label,cls);b.type='button';b.onclick=fn;return b;};
@@ -148,6 +148,8 @@ export async function initAssistant(hooks){
 
  // ---------- Görünüm ----------
  const marked=(text,cls)=>{const n=e('span',undefined,cls);for(const p of highlightParts(text,query))n.append(p.hit?e('mark',p.text):document.createTextNode(p.text));return n;};
+ // Klasik kitap cümlesi birebir (İngilizce); kitap adına dokununca kaynağı açılır.
+ function classicLine(l){const p=e('p',undefined,'classic-line');const a=e('a',l.section+': ');a.href=l.url;a.target='_blank';a.rel='noopener';p.append(a);const i=l.text.indexOf(l.match);const q=e('q');q.lang='en';if(i<0)q.append(l.text);else q.append(l.text.slice(0,i),e('mark',l.match),l.text.slice(i+l.match.length));p.append(q);return p;}
  function contentChip(label,lines,act,icon){const b=button('',act,'symptom-chip');b.append(iconNode(icon),e('span',label));if(lines.length)b.append(e('small',String(lines.length),'mono'));b.title=lines.slice(0,4).map(l=>l.text).join('\n');return b;}
  // Uzun paragrafta eşleşen sözcüğün çevresi.
  function around(text){const parts=highlightParts(text,query);let at=0;for(const p of parts){if(p.hit)break;at+=p.text.length;}if(text.length<=180)return text;const from=at<110?0:text.lastIndexOf(' ',at-80)+1;const cut=text.indexOf(' ',from+170);return (from?'… ':'')+text.slice(from,cut<0?undefined:cut)+(cut<0?'':' …');}
@@ -158,15 +160,16 @@ export async function initAssistant(hooks){
   const group=(label,items)=>{if(!items.length)return;box.append(e('span',label,'kicker muted content-head'));items.slice(0,12).forEach(n=>box.append(n()));if(items.length>12){const more=button('+'+(items.length-12)+' daha',()=>{items.slice(12).forEach(n=>more.before(n()));more.remove();},'chip');box.append(more);}};
   group('Yöntemler',c.methods.map(x=>()=>contentChip(x.label+' · '+x.symptom,x.lines,()=>{remedyHits=[];saltHit=null;selected=[x.symptomId];methodTab=x.method;filters={};groupAxis=null;render();scheduleSave();$('methodTabs').scrollIntoView({block:'start',behavior:'smooth'});},'plus')));
   if(withRemedies)group('Remediler',c.remedies.map(x=>()=>contentChip(x.record.title,x.lines,()=>hooks.openSource(x.record),'book')));
+  if(withRemedies)group('Klasik kaynaklarda (Boericke, Kent)',(c.classic||[]).map(x=>()=>contentChip(x.record.title,x.lines,()=>hooks.openSource(x.record),'book')));
   group('Yazılar',c.articles.map(x=>()=>contentChip(x.record.title,x.lines,()=>hooks.openSource(x.record),'book')));}
  let moreOpen=false;
  /** Başlıkla eşleşen aramada: sözcüğün başka kayıtlarda geçtiği yerler, açılır liste. */
  function contentMore(box){const c=contentOf(query);if(!c||c.primary&&!remedyHits.length&&!saltHit)return;
-  const symptoms=c.symptoms.filter(x=>!selected.includes(x.record.id)),articles=c.articles,remedies=c.remedies.filter(x=>!remedyHits.some(h=>h.record.id===x.record.id)),ms=c.methods.filter(x=>!selected.includes(x.symptomId));
-  const n=symptoms.length+articles.length+remedies.length+ms.length;if(!n)return;
+  const symptoms=c.symptoms.filter(x=>!selected.includes(x.record.id)),articles=c.articles,remedies=c.remedies.filter(x=>!remedyHits.some(h=>h.record.id===x.record.id)),ms=c.methods.filter(x=>!selected.includes(x.symptomId)),classic=c.classic.filter(x=>!c.remedies.some(y=>y.record.id===x.record.id));
+  const n=symptoms.length+articles.length+remedies.length+ms.length+classic.length;if(!n)return;
   const d=e('details',undefined,'content-more');d.open=moreOpen;d.ontoggle=()=>{moreOpen=d.open;};d.append(e('summary','İçinde “'+query+'” geçen diğer sonuçlar · '+n));const row=e('div',undefined,'symptom-chips');
   if(symptoms.length){row.append(e('span','Şikâyetler','kicker muted content-head'));for(const x of symptoms)row.append(contentChip(x.record.title,x.lines,()=>toggleSymptom(x.record.id),'plus'));}
-  contentRows(row,{methods:ms,remedies,articles},true);d.append(row);box.append(d);}
+  contentRows(row,{methods:ms,remedies,classic,articles},true);d.append(row);box.append(d);}
  function renderChips(){const box=$('symptomChips');box.replaceChildren();
   if(!query&&!selected.length){box.append(e('span','Ya da bir alandan seç','kicker muted'));const wrap=e('div',undefined,'browse');for(const c of clusters){const d=e('details',undefined,'browse-group');const s=e('summary');s.append(iconNode(c.icon),e('span',c.label),e('small',String(c.items.length),'mono'));d.append(s);const row=e('div',undefined,'chip-row');for(const item of c.items)row.append(button(item.record.title,()=>{remedyHits=[];saltHit=null;input.value=item.record.title;query=item.record.title;$('clearFind').hidden=false;selected=[item.record.id];filters={};groupAxis=null;render();scheduleSave();},'chip'));d.append(row);wrap.append(d);}box.append(wrap);return;}
   // Kısmi doku tuzu adı (ör. "calcium"): olası tuzlar düğme olarak; tıklayınca tuz kartı açılır.
@@ -224,7 +227,11 @@ export async function initAssistant(hooks){
   const tags=e('div',undefined,'row-tags');const list=[...profile.values()].sort((a,b)=>(b.axis.id in filters)-(a.axis.id in filters)||(b.axis.id===groupAxis)-(a.axis.id===groupAxis));
   for(const p of list.slice(0,open?99:6))tags.append(tag(p,p.axis.id in filters||p.axis.id===groupAxis));if(!open&&list.length>6)tags.append(e('span','+'+(list.length-6),'mod-tag more'));if(!list.length)tags.append(e('span','Bu şikâyet için modalite bilgisi yok','muted small'));
   main.append(tags,iconNode('chevron','icon row-chevron'));card.append(main);
-  if(!selected.length){const hit=inTextMode(query)?.remedies.find(x=>x.record.id===record.id);if(hit){const p=e('div',undefined,'row-hits');for(const l of hit.lines.slice(0,open?8:2)){const q=e('p');if(l.section)q.append(e('b',l.section+': '));q.append(marked(around(l.text)));p.append(q);}if(!open&&hit.lines.length>2)p.append(e('p','+'+(hit.lines.length-2)+' satır daha','muted'));card.append(p);}}
+  if(!selected.length){const c=inTextMode(query),hit=c?.remedies.find(x=>x.record.id===record.id),cl=c?.classic.find(x=>x.record.id===record.id);
+   if(hit||cl){const p=e('div',undefined,'row-hits'),max=open?8:2,mine=hit?.lines||[],old=cl?.lines||[];
+    for(const l of mine.slice(0,max)){const q=e('p');if(l.section)q.append(e('b',l.section+': '));q.append(marked(around(l.text)));p.append(q);}
+    for(const l of old.slice(0,open?8:mine.length?1:2))p.append(classicLine(l));
+    const rest=mine.length-Math.min(mine.length,max);if(!open&&rest>0)p.append(e('p','+'+rest+' satır daha','muted'));card.append(p);}}
   const tools=e('div',undefined,'row-tools');tools.append(favoriteButton(record));const read=button('',()=>hooks.openSource(record),'icon-button');read.append(iconNode('book'));read.setAttribute('aria-label',record.title+' kaynağını oku');read.title='Kaynağı oku';tools.append(read);card.append(tools);
   if(open){const detail=e('div',undefined,'row-detail');
    // Holirem şikâyet sayfasındaki "### Remedi" bölümü: ayırıcı cümleler birebir; modalite eşleşen cümlede etiket olarak gösterilir.
@@ -366,12 +373,12 @@ function methodsFor(ids){
   if(!query&&!selected.length){$('board').hidden=true;$('methodTabs').hidden=true;$('methodPanel').hidden=true;root.classList.remove('method-mode');return;}
   if((remedyHits.length||saltHit)&&!selected.length){renderRemedyHits();return;}
   const textMode=!selected.length&&inTextMode(query);
-  const result=buildCandidates(records,textMode?{...analysis(),remedyIds:textMode.remedies.map(x=>x.record.id)}:analysis(),filters,saved.inventory,onlyOwned);
+  const result=buildCandidates(records,textMode?{...analysis(),remedyIds:[...textMode.remedies,...textMode.classic].map(x=>x.record.id)}:analysis(),filters,saved.inventory,onlyOwned);
   const rows=[...result.candidates].sort((a,b)=>b.matches-a.matches||(saved.inventory.includes(b.record.id)-saved.inventory.includes(a.record.id))||a.record.title.localeCompare(b.record.title,'tr'));
   // İçerik aramasında remedi listesi de yalnız sözcüğün gerçekten geçtiği kayıtlar; en çok geçen önce.
   // Metin içi aramada en çok geçen remedi önce; kartın altında geçtiği satır.
   const inText=textMode;
-  if(inText&&!Object.keys(filters).length){const n=new Map(inText.remedies.map(x=>[x.record.id,x.lines.length]));rows.sort((a,b)=>n.get(b.record.id)-n.get(a.record.id)||a.record.title.localeCompare(b.record.title,'tr'));}
+  if(inText&&!Object.keys(filters).length){const n=new Map();for(const [k,w] of [['remedies',100],['classic',1]])for(const x of inText[k])n.set(x.record.id,(n.get(x.record.id)||0)+x.lines.length*w);rows.sort((a,b)=>n.get(b.record.id)-n.get(a.record.id)||a.record.title.localeCompare(b.record.title,'tr'));}
   const methodData=methodsFor(selected);renderMethodTabs(methodData,rows.length);
   const methodMode=!!methodData&&methodTab!=='homeopati';
   for(const id of ['activeFilters','remedyList','excludedBox'])$(id).hidden=methodMode;root.classList.toggle('method-mode',methodMode);$('methodPanel').hidden=!methodMode;
@@ -384,7 +391,7 @@ function methodsFor(ids){
   for(const [id,value] of Object.entries(filters)){const axis=axes.find(a=>a.id===id);const c=button('',()=>{delete filters[id];render();scheduleSave();},'filter-chip '+value);c.append(iconNode(axisIcons[id]||'leaf'),e('span',axis.label+' '+ARROW[value]+' '+WORD[value]),iconNode('close','icon dim'));c.setAttribute('aria-label',axis.label+' '+WORD[value]+' süzgecini kaldır');active.append(c);}
   if(Object.keys(filters).length>1)active.append(button('Tümünü temizle',()=>{filters={};render();scheduleSave();},'text-button'));
   // Liste
-  if(!rows.length){list.append(e('p',inText&&!inText.remedies.length?'Remedi metinlerinde “'+query+'” geçmiyor; yukarıdaki başlıklardan seçin.':result.reason,'empty-note'));}
+  if(!rows.length){list.append(e('p',inText&&!inText.remedies.length&&!inText.classic.length?'Remedi metinlerinde “'+query+'” geçmiyor; yukarıdaki başlıklardan seçin.':result.reason,'empty-note'));}
   else if(groupAxis){const axis=axes.find(a=>a.id===groupAxis);const buckets={worse:[],better:[],both:[],none:[]};for(const r of rows){const p=profileOf(r.record).get(groupAxis);buckets[p?p.effect:'none'].push(r);}
    const gh=e('div',undefined,'group-banner');gh.append(iconNode(axisIcons[groupAxis]||'leaf'),e('span','Gruplandı: '+axis.label),button('Gruplamayı kaldır',()=>{groupAxis=null;render();},'text-button'));list.append(gh);
    let n=0;for(const [key,label] of [['worse',axis.label+' ile ↑ artanlar'],['better',axis.label+' ile ↓ azalanlar'],['both','İki yönlü'],['none','Kaynakta '+axis.label.toLocaleLowerCase('tr')+' bilgisi yok']]){if(!buckets[key].length)continue;const sec=e('section',undefined,'group-section '+key);sec.append(e('h4',label+' · '+buckets[key].length));for(const r of buckets[key])sec.append(remedyRow(r,n++));list.append(sec);}}
