@@ -1,8 +1,10 @@
 // Hızlı bulma yardımcıları: serbest yazıdan semptom kaynağı eşleme ve remedi modalite profili. DOM kullanmaz; testlenebilir.
-import {axes,norm,evidence} from './search.mjs?v=mx4y72ii';
+import {axes,norm,evidence} from './search.mjs?v=mx7jkgth';
 
 const tokens=s=>norm(s).replace(/[^a-z0-9çğıöşü\s]/g,' ').split(/\s+/).filter(t=>t.length>=2);
 const stem=t=>t.slice(0,Math.max(3,Math.min(4,t.length)));
+const SUFFIX=/^(l[ae]r)?(im|in|um|un|i|u|si|su)?(d[ae]n?|t[ae]n?|n[ae]|[ae])?$/;
+const inflected=(t,w)=>t.startsWith(w)&&SUFFIX.test(t.slice(w.length));
 // Gündelik ifadeleri kaynak başlıklarına bağlayan küçük eş anlamlılar listesi.
 const synonyms={grip:'influenza',viral:'soguk alginligi influenza',virus:'soguk alginligi influenza',nezle:'soguk alginligi',alerji:'saman nezlesi',bulanti:'kusma',regl:'adet',stres:'anksiyete',kaygi:'anksiyete',endise:'anksiyete',uyuyamama:'uykusuzluk',bocek:'isiriklar sokmalar',ari:'sokmalar',donme:'vertigo',sersemlik:'vertigo',yanik:'yaniklari',burkulma:'burkulma',morarma:'darbe carpma',dusme:'darbe dusme',kirik:'kemik kiriklari',aft:'agiz ici yaralar aftlar',bademcik:'tonsiller',tonsil:'tonsiller',gaz:'kolik',karin:'mide agrisi kolik',sanci:'kolik',kramp:'kolik',ates:'ates',corona:'covid',korona:'covid',yorgunluk:'tukenmislik zihinsel yorgunluk',halsizlik:'tukenmislik',hemoroid:'hemoroidler',basur:'hemoroidler',idrar:'sistit',mesane:'sistit',sinus:'sinuzit',akinti:'geniz akintisi',kanama:'kanamasi',kalp:'carpinti',ishal:'ishal'};
 // Eş anlamlısı tam eşleşen sözcüğün kendi önek eşleşmesi zayıflatılır ("stres" → Streptokok değil Anksiyete).
@@ -14,7 +16,8 @@ const factor=t=>typeof t==='string'?10:t.syn?8:2;
 export function matchSymptoms(records,query){
  const q=tokens(query);if(!q.length)return [];
  const symptoms=records.filter(r=>r.category==='symptoms').map(record=>({record,title:tokens(record.title)}));
- const hits=(t,title)=>{const s=stem(t);return title.some(w=>w.startsWith(s)||s.startsWith(stem(w)));};
+ // Üç harfli başlık sözcüğü ("kas") yalnız çekim ekiyle eşleşir; "kaşıntı" → "kas" sayılmaz.
+ const hits=(t,title)=>{const s=stem(t);return title.some(w=>w.startsWith(s)||(w.length<=3?inflected(t,w):s.startsWith(stem(w))));};
  const terms=expand(q);
  const weight=new Map(terms.map(t=>{const w=word(t);return [w,1/Math.max(1,symptoms.filter(x=>hits(w,x.title)).length)];}));
  const phrase=norm(query).trim();
@@ -26,6 +29,37 @@ export function matchSymptoms(records,query){
   return {record,score,complete:hit===q.length};
  }).filter(Boolean).sort((a,b)=>b.score-a.score||a.record.title.localeCompare(b.record.title,'tr'));
 }
+
+/** Sorgu sözcüğünün kökü: "kaşıntılı", "kaşıntılar" → "kasinti". */
+const root=t=>{const r=t.replace(/(lari|leri|lar|ler|li|lu)$/,'');return r.length>=4?r:t;};
+/** Yazılan sözcük bir şikâyet başlığında (ya da eş anlamlısında) gerçekten geçiyor mu? */
+export function titleHasQuery(record,query){
+ const words=tokens(record.title);return tokens(query).every(t=>words.some(w=>inflected(t,w)||w.startsWith(root(t).slice(0,Math.max(4,root(t).length-2))))||expand([t]).some(x=>x.syn&&words.some(w=>w.startsWith(x.syn.slice(0,4))||x.syn.startsWith(w))));
+}
+/** Başlığında değil içinde geçenler: şikâyet kayıtlarının remedi bölümleri ve yazılar. Her sonuçta geçtiği satırlar (line, text).
+ * Bütün sayfalarda yinelenen genel anlatım satırları (ör. "Semptomları Anlamak") sayılmaz. */
+export function matchContent(records,query){
+ const q=tokens(query).map(root);if(!q.length||q.some(t=>t.length<4))return {symptoms:[],articles:[],remedies:[]};
+ const has=text=>{const w=tokens(text);return q.every(t=>w.some(x=>x.startsWith(t)));};
+ const names=new Set(records.filter(r=>r.category==='remedies').map(r=>headKey(r.title)));
+ const out={symptoms:[],articles:[],remedies:[]};
+ for(const record of records){
+  if(!out[record.category])continue;let inRemedy=false;const lines=[];
+  record.original.split('\n').forEach((raw,i)=>{const l=raw.trim();const h=l.match(/^(#{1,6})\s+(.+)$/);
+   if(h)inRemedy=h[1].length===3&&names.has(headKey(h[2]));
+   if(record.category==='symptoms'&&!inRemedy)return;
+   if(l&&has(l))lines.push({line:i+1,text:l.replace(/^[-–•*#>\s]+/,'')});});
+  if(lines.length)out[record.category].push({record,lines});
+ }
+ for(const k in out)out[k].sort((a,b)=>b.lines.length-a.lines.length||a.record.title.localeCompare(b.record.title,'tr'));
+ return out;
+}
+/** İçerik araması ne zaman devreye girer: tek sözcük hiçbir şikâyet başlığında geçmiyor ama metinlerde geçiyorsa. Aksi hâlde null. */
+export function contentSearch(records,query){
+ if(tokens(query).length!==1||matchSymptoms(records,query).some(m=>titleHasQuery(m.record,query)))return null;
+ const c=matchContent(records,query);return c.symptoms.length||c.articles.length||c.remedies.length?c:null;
+}
+const headKey=t=>norm(t).replace(/[*_`]/g,'').replace(/\s*\(.*?\)\s*/g,' ').replace(/\s+/g,' ').trim();
 
 /** Bir remedinin seçilen semptom bağlamında her eksendeki yönü: worse (artıyor), better (azalıyor), both (iki yönlü). */
 export function remedyProfile(record,contextSources=[]){

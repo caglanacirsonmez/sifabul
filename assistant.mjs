@@ -1,15 +1,15 @@
 // Remedi bul: şikâyeti yaz, kaynakta adı geçen remediler hemen sıralansın; modalitelerle daralt veya grupla.
 // Kayıt/eşitleme kodu önceki sürümle aynıdır.
-import {loadMemory,getMemory,subscribeMemory,saveSessions} from './memory-client.mjs?v=mx4y72ii';
-import {buildCandidates} from './assistant-engine.mjs?v=mx4y72ii';
-import {axes,norm,evidence} from './search.mjs?v=mx4y72ii';
-import {setView} from './shell.mjs?v=mx4y72ii';
-import {iconNode,axisIcons} from './icons.mjs?v=mx4y72ii';
-import {buildClusters} from './symptom-map.mjs?v=mx4y72ii';
-import {favoriteButton} from './favorites.mjs?v=mx4y72ii';
-import {handDrawing} from './sujok-hand.mjs?v=mx4y72ii';
-import {initConstitution} from './constitution-ui.mjs?v=mx4y72ii';
-import {matchSymptoms,matchRemedies,matchTissueSalt,tissueSaltCandidates,symptomsForRemedy,remedyProfile,axisSummary} from './find.mjs?v=mx4y72ii';
+import {loadMemory,getMemory,subscribeMemory,saveSessions} from './memory-client.mjs?v=mx7jkgth';
+import {buildCandidates} from './assistant-engine.mjs?v=mx7jkgth';
+import {axes,norm,evidence} from './search.mjs?v=mx7jkgth';
+import {setView} from './shell.mjs?v=mx7jkgth';
+import {iconNode,axisIcons} from './icons.mjs?v=mx7jkgth';
+import {buildClusters} from './symptom-map.mjs?v=mx7jkgth';
+import {favoriteButton} from './favorites.mjs?v=mx7jkgth';
+import {handDrawing} from './sujok-hand.mjs?v=mx7jkgth';
+import {initConstitution} from './constitution-ui.mjs?v=mx7jkgth';
+import {matchSymptoms,matchRemedies,matchTissueSalt,tissueSaltCandidates,contentSearch,symptomsForRemedy,remedyProfile,axisSummary} from './find.mjs?v=mx7jkgth';
 const $=id=>document.getElementById(id);
 const e=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 const button=(label,fn,cls='chip')=>{const b=e('button',label,cls);b.type='button';b.onclick=fn;return b;};
@@ -121,10 +121,13 @@ export async function initAssistant(hooks){
 
  // ---------- Arama ----------
  const input=$('findInput');let typingTimer=null;
+ // Sözcük hiçbir şikâyet başlığında yoksa (ör. "kaşıntı") içinde geçtiği başlıklar listelenir.
+ let contentCache=['',null];
+ function contentOf(text){if(contentCache[0]!==text)contentCache=[text,text?contentSearch(records,text):null];return contentCache[1];}
  function runQuery(text,{keepSelection=false}={}){query=text;$('clearFind').hidden=!text;if(!keepSelection){const best=matchSymptoms(records,text)[0];const hits=text?matchRemedies(records,text):[];
   // Şikâyet adıyla tam eşleşme yoksa ve yazılan bir remedi adıysa remedi gösterilir.
-  saltHit=text?matchTissueSalt(records,text):null;
-  remedyHits=saltHit?(saltHit.remedy?[{record:saltHit.remedy}]:[]):hits.length&&!(best&&best.complete)?hits.slice(0,8):[];selected=remedyHits.length||saltHit?[]:(best?[best.record.id]:[]);filters={};groupAxis=null;expanded=new Set(remedyHits.length===1?[remedyHits[0].record.id]:[]);resetPersistence();epoch++;session=null;}render();scheduleSave();}
+  saltHit=text?matchTissueSalt(records,text):null;const inText=text&&!saltHit&&!hits.length?contentOf(text):null;
+  remedyHits=saltHit?(saltHit.remedy?[{record:saltHit.remedy}]:[]):hits.length&&!(best&&best.complete)?hits.slice(0,8):[];selected=remedyHits.length||saltHit||inText?[]:(best?[best.record.id]:[]);filters={};groupAxis=null;expanded=new Set(remedyHits.length===1?[remedyHits[0].record.id]:[]);resetPersistence();epoch++;session=null;}render();scheduleSave();}
  input.addEventListener('input',()=>{clearTimeout(typingTimer);typingTimer=setTimeout(()=>runQuery(input.value.trim()),160);});
  $('findForm').onsubmit=ev=>{ev.preventDefault();clearTimeout(typingTimer);runQuery(input.value.trim());const first=$('remedyList').querySelector('.row-main');if(first&&matchMedia('(max-width: 760px)').matches)input.blur();};
  $('clearFind').onclick=()=>{input.value='';runQuery('');input.focus();};
@@ -150,6 +153,15 @@ export async function initAssistant(hooks){
   if(saltChoices.length){const row=e('div',undefined,'chip-row salt-choices');row.append(e('span','Doku tuzu:','kicker muted'));for(const s of saltChoices)row.append(button('No. '+s.number+' · '+s.name,()=>{input.value=s.name;runQuery(s.name);},'chip'));box.append(row);}
   if(saltHit&&!selected.length){box.append(e('span','“'+query+'” bir doku tuzu (No. '+saltHit.number+'). Kartta ne için kullanıldığını'+(saltHit.remedy?', aşağıda aynı maddenin homeopatik remedisini':'')+' görebilirsiniz.','muted small'));return;}
   if(remedyHits.length&&!selected.length){box.append(e('span','“'+query+'” bir remedi adı. Kartta remedinin özelliklerini ve geçtiği şikâyetleri görebilirsiniz.','muted small'));return;}
+  const inText=contentOf(query);
+  if(inText){const chip=(x,on,act,icon)=>{const b=button('',act,'symptom-chip'+(on?' on':''));b.append(iconNode(icon),e('span',x.record.title),e('small',String(x.lines.length),'mono'));b.title=x.lines.slice(0,4).map(l=>l.text).join('\n');return b;};
+   const listed=inText.symptoms.map(x=>x.record.id),rest=selected.filter(id=>!listed.includes(id)).map(id=>({record:records.find(r=>r.id===id),lines:[]}));
+   box.append(e('span','İçinde “'+query+'” geçen başlıklar','kicker muted content-head'));
+   if(!listed.length)box.append(e('span','Şikâyet kayıtlarında geçmiyor.','muted small'));
+   for(const x of [...rest,...inText.symptoms]){const on=selected.includes(x.record.id);const b=chip(x,on,()=>toggleSymptom(x.record.id),on?'check':'plus');b.setAttribute('aria-pressed',String(on));box.append(b);}
+   if(inText.articles.length){box.append(e('span','Yazılar','kicker muted content-head'));for(const x of inText.articles.slice(0,12))box.append(chip(x,false,()=>hooks.openSource(x.record),'book'));}
+   if(selected.length>1)box.append(e('span',selected.length+' semptom birlikte: listede hepsinin remedileri','muted small'));
+   return;}
   const all=query?matchSymptoms(records,query):[],top=all[0]?.score||0,matches=all.filter(m=>m.score>=top*.45).slice(0,8);
   const ids=[...new Set([...selected,...matches.map(m=>m.record.id)])];
   if(!ids.length){box.append(e('span','“'+query+'” adında semptom kaynağı yok; remedi metinlerinde aranıyor.','muted small'));return;}
@@ -331,19 +343,22 @@ function methodsFor(ids){
   if((remedyHits.length||saltHit)&&!selected.length){renderRemedyHits();return;}
   const result=buildCandidates(records,analysis(),filters,saved.inventory,onlyOwned);
   const rows=[...result.candidates].sort((a,b)=>b.matches-a.matches||(saved.inventory.includes(b.record.id)-saved.inventory.includes(a.record.id))||a.record.title.localeCompare(b.record.title,'tr'));
+  // İçerik aramasında remedi listesi de yalnız sözcüğün gerçekten geçtiği kayıtlar; en çok geçen önce.
+  const inText=!selected.length&&contentOf(query);
+  if(inText){const n=new Map(inText.remedies.map(x=>[x.record.id,x.lines.length]));for(let i=rows.length-1;i>=0;i--)if(!n.has(rows[i].record.id))rows.splice(i,1);if(!Object.keys(filters).length)rows.sort((a,b)=>n.get(b.record.id)-n.get(a.record.id)||a.record.title.localeCompare(b.record.title,'tr'));}
   const methodData=methodsFor(selected);renderMethodTabs(methodData,rows.length);
   const methodMode=!!methodData&&methodTab!=='homeopati';
   for(const id of ['activeFilters','remedyList','excludedBox'])$(id).hidden=methodMode;root.classList.toggle('method-mode',methodMode);$('methodPanel').hidden=!methodMode;
   if(methodMode){$('board').hidden=true;renderMethodPanel(methodData);return;}
   // Başlık
-  const h=e('div',undefined,'count-line');h.append(e('strong',String(rows.length),'big-count'),e('span',rows.length===result.initialCount?' remedi':' / '+result.initialCount+' remedi'));head.append(h);
+  const h=e('div',undefined,'count-line');h.append(e('strong',String(rows.length),'big-count'),e('span',inText||rows.length===result.initialCount?' remedi':' / '+result.initialCount+' remedi'));head.append(h);
   const ctx=e('span',selected.length?'Kaynak: '+selected.map(id=>records.find(r=>r.id===id)?.title).join(' + '):(query?'Remedi metinlerinde “'+query+'”':''),'muted small');head.append(ctx);
   if(rows.length>1){const cmp=withIcon(button('YZ ile karşılaştır',()=>hooks.synthesize(rows.slice(0,5).map(r=>r.record.id),$('assistantSummary'),cmp,false,('Şikâyet: '+(query||'')+'. Seçilen modaliteler (worse=artıyor, better=azalıyor): '+JSON.stringify(filters)+'. Bu remedileri kaynaklara dayanarak karşılaştır; ayırt edici modaliteleri belirt. Tedavi veya doz önerme.').slice(0,2500)),'ghost-button small-button'),'sparkle');cmp.title='İlk 5 remediyi karşılaştırır';head.append(cmp);}
   // Etkin süzgeçler
   for(const [id,value] of Object.entries(filters)){const axis=axes.find(a=>a.id===id);const c=button('',()=>{delete filters[id];render();scheduleSave();},'filter-chip '+value);c.append(iconNode(axisIcons[id]||'leaf'),e('span',axis.label+' '+ARROW[value]+' '+WORD[value]),iconNode('close','icon dim'));c.setAttribute('aria-label',axis.label+' '+WORD[value]+' süzgecini kaldır');active.append(c);}
   if(Object.keys(filters).length>1)active.append(button('Tümünü temizle',()=>{filters={};render();scheduleSave();},'text-button'));
   // Liste
-  if(!rows.length){list.append(e('p',result.reason,'empty-note'));}
+  if(!rows.length){list.append(e('p',inText?'Remedi metinlerinde “'+query+'” geçmiyor; yukarıdaki başlıklardan seçin.':result.reason,'empty-note'));}
   else if(groupAxis){const axis=axes.find(a=>a.id===groupAxis);const buckets={worse:[],better:[],both:[],none:[]};for(const r of rows){const p=profileOf(r.record).get(groupAxis);buckets[p?p.effect:'none'].push(r);}
    const gh=e('div',undefined,'group-banner');gh.append(iconNode(axisIcons[groupAxis]||'leaf'),e('span','Gruplandı: '+axis.label),button('Gruplamayı kaldır',()=>{groupAxis=null;render();},'text-button'));list.append(gh);
    let n=0;for(const [key,label] of [['worse',axis.label+' ile ↑ artanlar'],['better',axis.label+' ile ↓ azalanlar'],['both','İki yönlü'],['none','Kaynakta '+axis.label.toLocaleLowerCase('tr')+' bilgisi yok']]){if(!buckets[key].length)continue;const sec=e('section',undefined,'group-section '+key);sec.append(e('h4',label+' · '+buckets[key].length));for(const r of buckets[key])sec.append(remedyRow(r,n++));list.append(sec);}}
