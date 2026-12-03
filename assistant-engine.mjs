@@ -1,4 +1,4 @@
-import {axes,norm,search,compare,supportsAxisQuote,nextQuestions as selectQuestions} from './search.mjs?v=mx7jkgth';
+import {axes,norm,search,compare,supportsAxisQuote,nextQuestions as selectQuestions} from './search.mjs?v=mx7jun16';
 
 const axisIds=new Set(axes.map(a=>a.id));
 const validAnswer=x=>['better','worse','unknown'].includes(x);
@@ -19,6 +19,8 @@ export function buildCandidates(records,analysis={},answers={},inventoryIds=[],o
  const keywords=(Array.isArray(analysis.keywords)?analysis.keywords:[]).filter(k=>typeof k==='string'&&norm(k).trim().length>=3&&!generic.has(norm(k).trim()));
  // Bir semptom kaynağı remedileri adlandırıyorsa havuzu genel sözcüklerle genişletmeyiz.
  if(!ids.size)for(const keyword of keywords)for(const row of search(remedies,keyword,'remedies'))ids.add(row.record.id);
+ // Metin içi aramada havuz, sözcüğün gerçekten geçtiği remedilerdir (contentSearch).
+ if(!symptomIds.size&&Array.isArray(analysis.remedyIds)){ids.clear();for(const id of analysis.remedyIds)ids.add(id);}
  if(!ids.size)return empty('Anlatımınızla bağlantısı doğrulanabilen kaynak adayı bulunamadı. Belirtinin yeri veya adını biraz daha açık anlatın; tüm remediler eşleşme sayılmaz.');
  let pool=remedies.filter(r=>ids.has(r.id));
  if(onlyOwned){const owned=new Set(inventoryIds||[]);pool=pool.filter(r=>owned.has(r.id));if(!pool.length)return empty('Bu kaynak adaylarından hiçbiri remedi dolabınızda işaretli değil. Dolap filtresini kaldırarak bütün kaynak adaylarını inceleyebilirsiniz.');}

@@ -1,5 +1,5 @@
 // Hızlı bulma yardımcıları: serbest yazıdan semptom kaynağı eşleme ve remedi modalite profili. DOM kullanmaz; testlenebilir.
-import {axes,norm,evidence} from './search.mjs?v=mx7jkgth';
+import {axes,norm,evidence} from './search.mjs?v=mx7jun16';
 
 const tokens=s=>norm(s).replace(/[^a-z0-9çğıöşü\s]/g,' ').split(/\s+/).filter(t=>t.length>=2);
 const stem=t=>t.slice(0,Math.max(3,Math.min(4,t.length)));
@@ -30,36 +30,71 @@ export function matchSymptoms(records,query){
  }).filter(Boolean).sort((a,b)=>b.score-a.score||a.record.title.localeCompare(b.record.title,'tr'));
 }
 
-/** Sorgu sözcüğünün kökü: "kaşıntılı", "kaşıntılar" → "kasinti". */
-const root=t=>{const r=t.replace(/(lari|leri|lar|ler|li|lu)$/,'');return r.length>=4?r:t;};
+/** Sorgu sözcüğünün kökü: "kaşıntılı", "kaşıntılar" → "kasinti"; "dönmesi" → "donme"; "vajinal" → "vajina". */
+const root=t=>{let r=t.replace(/(lari|leri|lar|ler|si|su|li|lu)$/,'');if(r.length<4)r=t;return /[aei]nal$/.test(r)&&r.length>=6?r.slice(0,-1):r;};
+const STOP=new Set('ve ile icin bir bu su da de mi mu ya gibi cok daha en ne var yok olan olarak'.split(' '));
+/** Sözcük eşleyici: kök sözcük başında aranır; "ayak→ayağı", "burun→burnu" değişimleri tanınır, üç harfliler yalnız çekim ekiyle ("süt" → "sütü"). */
+function matcher(t){
+ const r=root(t);if(r.length<=3)return {probe:r,test:w=>inflected(w,r)};
+ const alts=[r];if(/[kpt]$/.test(r))alts.push(new RegExp('^'+r.slice(0,-1)+{k:'g',p:'b',t:'d'}[r.at(-1)]+'[aeiou]'));
+ const drop=r.match(/^(.{2,}[bcdfghjklmnprstvyz])[iu]([lmnrsz])$/);if(drop)alts.push(new RegExp('^'+drop[1]+drop[2]+'[aeiou]'));
+ return {probe:r.slice(0,3),test:w=>alts.some(a=>typeof a==='string'?w.startsWith(a):a.test(w))};
+}
+const queryMatchers=query=>tokens(query).filter(t=>!STOP.has(t)&&t.length>=3).map(matcher);
+const testLine=(ms,normed)=>{if(!ms.every(m=>normed.includes(m.probe)))return false;const w=tokens(normed);return ms.every(m=>w.some(m.test));};
+/** Metni eşleşen ve eşleşmeyen parçalara ayırır (vurgulamak için). */
+export function highlightParts(text,query){
+ const ms=queryMatchers(query);return String(text).split(/([\p{L}\p{N}]+)/u).filter(Boolean).map(s=>({text:s,hit:/[\p{L}\p{N}]/u.test(s)&&ms.some(m=>m.test(norm(s)))}));
+}
+// Şikâyetin kendisi değil niteleyicisi: "çocukta ateş" → Ateş, "gece öksürüğü" → Öksürük.
+const QUALIFIER=/^(cocu[kg]|bebe[kg]|yetiskin|gece|gunduz|sabah|aksam|siddetli|inatci|surekli|hafif|kronik|akut|ani$|aniden)/;
 /** Yazılan sözcük bir şikâyet başlığında (ya da eş anlamlısında) gerçekten geçiyor mu? */
 export function titleHasQuery(record,query){
- const words=tokens(record.title);return tokens(query).every(t=>words.some(w=>inflected(t,w)||w.startsWith(root(t).slice(0,Math.max(4,root(t).length-2))))||expand([t]).some(x=>x.syn&&words.some(w=>w.startsWith(x.syn.slice(0,4))||x.syn.startsWith(w))));
+ const words=tokens(record.title),all=tokens(query).filter(t=>!STOP.has(t)),core=all.filter(t=>!QUALIFIER.test(t)),q=core.length?core:all;return q.length>0&&q.every(t=>words.some(w=>inflected(t,w)||w.startsWith(root(t).slice(0,Math.max(4,root(t).length-2))))||expand([t]).some(x=>x.syn&&words.some(w=>w.startsWith(x.syn.slice(0,4))||x.syn.startsWith(w))));
 }
-/** Başlığında değil içinde geçenler: şikâyet kayıtlarının remedi bölümleri ve yazılar. Her sonuçta geçtiği satırlar (line, text).
- * Bütün sayfalarda yinelenen genel anlatım satırları (ör. "Semptomları Anlamak") sayılmaz. */
+const headKey=t=>norm(t).replace(/[*_`]/g,'').replace(/\s*\(.*?\)\s*/g,' ').replace(/\s+/g,' ').trim();
+// Kayıt dizisi başına bir kez: normalize satırlar; şikâyet sayfalarında yinelenen genel anlatım (5+ sayfada aynı satır) dışarıda.
+const indexes=new WeakMap();
+function lineIndex(records){
+ if(indexes.has(records))return indexes.get(records);
+ const names=new Set(records.filter(r=>r.category==='remedies').map(r=>headKey(r.title))),freq=new Map();
+ const list=records.filter(r=>['symptoms','articles','remedies'].includes(r.category)).map(record=>{
+  let section='',remedy=false;const lines=[];
+  record.original.split('\n').forEach((raw,i)=>{const l=raw.trim();if(!l||/^!\[/.test(l))return;const h=l.match(/^(#{1,6})\s+(.+)$/);
+   if(h){section=h[2].replace(/\*\*/g,'');remedy=h[1].length===3&&names.has(headKey(h[2]));}
+   const text=l.replace(/^[-–•*#>\s]+/,'').replace(/\*\*/g,''),n=norm(text).replace(/\]\([^)]*\)/g,'] ');
+   lines.push({line:i+1,text,n,section:h?'':section,generic:record.category==='symptoms'&&!remedy});
+   if(record.category==='symptoms'&&!remedy)freq.set(n,(freq.get(n)||0)+1);});
+  return {record,lines};});
+ for(const x of list)x.lines=x.lines.filter(l=>!l.generic||freq.get(l.n)<5);
+ indexes.set(records,list);return list;
+}
+/** Sözcük(ler)in aynı satırda geçtiği şikâyet, remedi ve yazılar; her sonuçta satırlar (line, text, section). */
 export function matchContent(records,query){
- const q=tokens(query).map(root);if(!q.length||q.some(t=>t.length<4))return {symptoms:[],articles:[],remedies:[]};
- const has=text=>{const w=tokens(text);return q.every(t=>w.some(x=>x.startsWith(t)));};
- const names=new Set(records.filter(r=>r.category==='remedies').map(r=>headKey(r.title)));
- const out={symptoms:[],articles:[],remedies:[]};
- for(const record of records){
-  if(!out[record.category])continue;let inRemedy=false;const lines=[];
-  record.original.split('\n').forEach((raw,i)=>{const l=raw.trim();const h=l.match(/^(#{1,6})\s+(.+)$/);
-   if(h)inRemedy=h[1].length===3&&names.has(headKey(h[2]));
-   if(record.category==='symptoms'&&!inRemedy)return;
-   if(l&&has(l))lines.push({line:i+1,text:l.replace(/^[-–•*#>\s]+/,'')});});
-  if(lines.length)out[record.category].push({record,lines});
- }
+ const out={symptoms:[],articles:[],remedies:[]},ms=queryMatchers(query);if(!ms.length)return out;
+ for(const {record,lines} of lineIndex(records)){const found=lines.filter(l=>testLine(ms,l.n));if(found.length)out[record.category].push({record,lines:found.map(({line,text,section})=>({line,text,section}))});}
  for(const k in out)out[k].sort((a,b)=>b.lines.length-a.lines.length||a.record.title.localeCompare(b.record.title,'tr'));
  return out;
 }
-/** İçerik araması ne zaman devreye girer: tek sözcük hiçbir şikâyet başlığında geçmiyor ama metinlerde geçiyorsa. Aksi hâlde null. */
-export function contentSearch(records,query){
- if(tokens(query).length!==1||matchSymptoms(records,query).some(m=>titleHasQuery(m.record,query)))return null;
- const c=matchContent(records,query);return c.symptoms.length||c.articles.length||c.remedies.length?c:null;
+/** Yöntem kartlarında (yağ, bitki, tuz, mental sebep…) geçenler: yöntem + şikâyet başına metinler. */
+export function matchMethods(methods,records,query){
+ const ms=queryMatchers(query);if(!methods||!ms.length)return [];
+ const titles=new Map(records.map(r=>[r.id,r.title])),out=new Map();
+ const add=(mid,sid,item,fields)=>{const hit=fields.filter(f=>typeof f==='string'&&testLine(ms,norm(f)));if(!hit.length||!titles.has(sid))return;const k=mid+'|'+sid;
+  if(!out.has(k))out.set(k,{method:mid,label:methods.methods.find(m=>m.id===mid)?.label||mid,symptomId:sid,symptom:titles.get(sid),lines:[]});out.get(k).lines.push({section:item,text:hit.find(f=>f!==item)||hit[0]});};
+ for(const [sid,per] of Object.entries(methods.bySymptom||{}))for(const [mid,items] of Object.entries(per))for(const x of items)add(mid,sid,x.item,[x.item,x.quote,x.text,x.note]);
+ for(const [sid,per] of Object.entries(methods.docs?.bySymptom||{}))for(const [mid,items] of Object.entries(per))for(const x of items)add(mid,sid,x.item,[x.item,x.text,x.cause,x.from,x.to,x.do,x.say,x.warn]);
+ for(const [sid,cards] of Object.entries(methods.docs?.sujok?.bySymptom||{}))for(const x of cards)add('sujok',sid,x.seed,[x.seed,x.where,x.note]);
+ return [...out.values()].sort((a,b)=>b.lines.length-a.lines.length||a.symptom.localeCompare(b.symptom,'tr'));
 }
-const headKey=t=>norm(t).replace(/[*_`]/g,'').replace(/\s*\(.*?\)\s*/g,' ').replace(/\s+/g,' ').trim();
+/** Yazılanın tamamı bir şikâyet başlığında yoksa arama metin içinden yürür (primary); varsa metin sonuçları ek liste olur. Hiç geçmiyorsa null. */
+export function contentSearch(records,query,methods=null){
+ const c=matchContent(records,query);c.methods=matchMethods(methods,records,query);
+ if(!c.symptoms.length&&!c.articles.length&&!c.remedies.length&&!c.methods.length)return null;
+ c.titles=matchSymptoms(records,query).map(m=>m.record).filter(r=>tokens(query).some(t=>!STOP.has(t)&&titleHasQuery(r,t))).slice(0,6);
+ c.primary=!matchSymptoms(records,query).some(m=>titleHasQuery(m.record,query));
+ return c;
+}
 
 /** Bir remedinin seçilen semptom bağlamında her eksendeki yönü: worse (artıyor), better (azalıyor), both (iki yönlü). */
 export function remedyProfile(record,contextSources=[]){

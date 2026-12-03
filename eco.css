@@ -858,3 +858,11 @@ html[data-role=guest] #cabinetNav,html[data-role=guest] #historyNav,html[data-ro
 /* İçerik araması: sözcüğün geçtiği başlıklar */
 .content-head{flex-basis:100%}
 .symptom-chip small{color:var(--muted);font-size:11px}
+mark{background:rgba(198,243,109,.22);color:var(--lime);border-radius:4px;padding:0 2px}
+.row-hits{grid-column:1/-1;flex-basis:100%;padding:0 64px 14px 18px;font-size:13px;color:var(--text-2)}
+.row-hits p{margin:4px 0}.row-hits b,.hit-lines b{color:var(--text);font-weight:600}
+.hit-lines{flex-basis:100%;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:6px;font-size:13.5px}
+.hit-lines ul{margin:6px 0 0;padding-left:18px}.hit-lines li{margin:4px 0}
+.content-more{flex-basis:100%}.content-more summary{cursor:pointer;color:var(--muted);font-size:13px;padding:6px 0}.content-more .symptom-chips{margin:8px 0 0}
+.symptom-chip,.chip{max-width:100%}
+.symptom-chip{text-align:left}
